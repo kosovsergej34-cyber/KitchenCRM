@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authService } from './service.js';
 import { validateBody } from '../../middleware/validate.js';
 import { authMiddleware, requireRole } from '../../middleware/auth.js';
+import { loginRateLimiter, refreshRateLimiter } from '../../middleware/rateLimit.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess } from '../../utils/response.js';
 import {
@@ -15,6 +16,7 @@ const router = Router();
 // POST /api/v1/auth/login — публичный
 router.post(
   '/login',
+  loginRateLimiter,
   validateBody(loginSchema),
   asyncHandler(async (req, res) => {
     const result = await authService.login(req.body.email, req.body.password);
@@ -25,6 +27,7 @@ router.post(
 // POST /api/v1/auth/refresh — публичный
 router.post(
   '/refresh',
+  refreshRateLimiter,
   validateBody(refreshTokenSchema),
   asyncHandler(async (req, res) => {
     const result = await authService.refresh(req.body.refreshToken);
