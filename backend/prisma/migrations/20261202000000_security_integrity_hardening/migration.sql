@@ -8,6 +8,51 @@ ALTER TABLE "production_partners" ADD CONSTRAINT "production_partners_userId_fke
 -- 2) Статус ARCHIVED для расчётов (версионирование FINAL)
 ALTER TYPE "CalculationStatus" ADD VALUE IF NOT EXISTS 'ARCHIVED';
 
+-- ПРЕДПРОВЕРКА: уникальные индексы ниже не создадутся при наличии дублей.
+-- Проверяем существующие данные и падаем с понятным сообщением,
+-- чтобы оператор устранил дубли ДО применения (вся миграция откатится).
+DO $$
+DECLARE
+  dup_count integer;
+  dup_sample text;
+BEGIN
+  SELECT COUNT(*), MIN(number) INTO dup_count, dup_sample FROM (
+    SELECT number FROM "documents" GROUP BY number HAVING COUNT(*) > 1
+  ) d;
+  IF dup_count > 0 THEN
+    RAISE EXCEPTION 'Миграция прервана: % дублирующихся номеров в documents (пример: %). Устраните дубли и повторите.', dup_count, dup_sample;
+  END IF;
+
+  SELECT COUNT(*), MIN(number) INTO dup_count, dup_sample FROM (
+    SELECT number FROM "invoices" GROUP BY number HAVING COUNT(*) > 1
+  ) d;
+  IF dup_count > 0 THEN
+    RAISE EXCEPTION 'Миграция прервана: % дублирующихся номеров в invoices (пример: %). Устраните дубли и повторите.', dup_count, dup_sample;
+  END IF;
+
+  SELECT COUNT(*), MIN(number) INTO dup_count, dup_sample FROM (
+    SELECT number FROM "purchase_requests" GROUP BY number HAVING COUNT(*) > 1
+  ) d;
+  IF dup_count > 0 THEN
+    RAISE EXCEPTION 'Миграция прервана: % дублирующихся номеров в purchase_requests (пример: %). Устраните дубли и повторите.', dup_count, dup_sample;
+  END IF;
+
+  SELECT COUNT(*), MIN(number) INTO dup_count, dup_sample FROM (
+    SELECT number FROM "purchase_deliveries" GROUP BY number HAVING COUNT(*) > 1
+  ) d;
+  IF dup_count > 0 THEN
+    RAISE EXCEPTION 'Миграция прервана: % дублирующихся номеров в purchase_deliveries (пример: %). Устраните дубли и повторите.', dup_count, dup_sample;
+  END IF;
+
+  SELECT COUNT(*), MIN("deliveryId" || '/' || "purchaseItemId") INTO dup_count, dup_sample FROM (
+    SELECT "deliveryId", "purchaseItemId" FROM "purchase_delivery_items"
+    GROUP BY "deliveryId", "purchaseItemId" HAVING COUNT(*) > 1
+  ) d;
+  IF dup_count > 0 THEN
+    RAISE EXCEPTION 'Миграция прервана: % дублирующихся строк поступлений (deliveryId/purchaseItemId, пример: %). Объедините строки и повторите.', dup_count, dup_sample;
+  END IF;
+END $$;
+
 -- 3) Уникальность номеров на уровне БД
 --    (в init-миграции отсутствовала и purchase_requests_number_key из Prisma-схемы)
 CREATE UNIQUE INDEX IF NOT EXISTS "purchase_requests_number_key" ON "purchase_requests"("number");
