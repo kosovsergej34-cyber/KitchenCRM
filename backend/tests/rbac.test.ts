@@ -75,10 +75,10 @@ describe('RBAC — requireRole middleware', () => {
       { module: 'automations', roles: ['OWNER', 'MANAGER'] },
       { module: 'purchases', roles: ['OWNER', 'MANAGER'] },
       { module: 'consents', roles: ['OWNER'] },
-      { module: 'auth/register', roles: ['ADMIN'] },
+      { module: 'auth/register', roles: ['OWNER'] },
     ];
 
-    const allRoles = ['OWNER', 'MANAGER', 'DESIGNER', 'MEASURER', 'INSTALLER', 'ACCOUNTANT', 'PRODUCTION', 'CLIENT', 'ADMIN'];
+    const allRoles = ['OWNER', 'MANAGER', 'DESIGNER', 'MEASURER', 'INSTALLER', 'ACCOUNTANT', 'PRODUCTION', 'CLIENT'];
 
     for (const { module, roles } of matrix) {
       for (const role of allRoles) {

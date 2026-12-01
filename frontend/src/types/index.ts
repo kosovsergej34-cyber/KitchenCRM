@@ -1,6 +1,6 @@
 // Типы для API Kitchen CRM
 
-export type UserRole = 'ADMIN' | 'MANAGER' | 'DESIGNER' | 'MEASURER' | 'INSTALLER' | 'ACCOUNTANT';
+export type UserRole = 'OWNER' | 'MANAGER' | 'DESIGNER' | 'MEASURER' | 'INSTALLER' | 'ACCOUNTANT' | 'PRODUCTION';
 
 export interface User {
   id: string;

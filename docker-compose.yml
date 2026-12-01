@@ -55,8 +55,6 @@ services:
       minio:
         condition: service_started
     restart: unless-stopped
-    # Запуск миграций перед стартом
-    command: sh -c "npx prisma db push && node dist/index.js"
 
   frontend:
     build:

@@ -36,7 +36,7 @@ router.post(
 router.post(
   '/register',
   authMiddleware,
-  requireRole('ADMIN'),
+  requireRole('OWNER'),
   validateBody(registerSchema),
   asyncHandler(async (req, res) => {
     const result = await authService.register(req.body);

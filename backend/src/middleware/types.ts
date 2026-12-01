@@ -1,10 +1,11 @@
 export type UserRole =
-  | 'ADMIN'
+  | 'OWNER'
   | 'MANAGER'
   | 'DESIGNER'
   | 'MEASURER'
   | 'INSTALLER'
-  | 'ACCOUNTANT';
+  | 'ACCOUNTANT'
+  | 'PRODUCTION';
 
 export interface UserPayload {
   userId: string;

@@ -12,12 +12,13 @@ datasource db {
 // ───────────────────────────── Пользователи / Auth ─────────────────────────────
 
 enum UserRole {
-  ADMIN
+  OWNER
   MANAGER
   DESIGNER
   MEASURER
   INSTALLER
   ACCOUNTANT
+  PRODUCTION
 }
 
 model User {
@@ -52,6 +53,20 @@ model RefreshToken {
   createdAt DateTime @default(now())
 
   @@map("refresh_tokens")
+}
+
+// OTP-коды для клиентского портала
+model OtpCode {
+  id        String   @id @default(uuid())
+  phone     String
+  code      String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([phone, code])
+  @@map("otp_codes")
 }
 
 // ───────────────────────────── CRM: Клиенты ─────────────────────────────
