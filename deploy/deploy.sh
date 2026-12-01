@@ -43,6 +43,30 @@ if [[ "$DATABASE_URL" != *"@db:5432/"* ]]; then
   exit 1
 fi
 
+# ── Проверка SSL-сертификатов ДО запуска Nginx ──
+# frontend-контейнер монтирует /etc/letsencrypt; без действующих сертификатов
+# nginx не поднимется (или поднимется с протухшим сертификатом).
+SSL_DOMAINS=(crm.kosovmebel.ru client.kosovmebel.ru)
+SSL_MIN_DAYS="${SSL_MIN_DAYS:-14}"
+for domain in "${SSL_DOMAINS[@]}"; do
+  cert="/etc/letsencrypt/live/${domain}/fullchain.pem"
+  key="/etc/letsencrypt/live/${domain}/privkey.pem"
+  if [[ ! -r "$cert" || ! -r "$key" ]]; then
+    echo "ERROR: SSL certificate for ${domain} not found (${cert})."
+    echo "Issue it first: certbot certonly --standalone -d ${domain}"
+    exit 1
+  fi
+  if ! openssl x509 -checkend 0 -noout -in "$cert" >/dev/null 2>&1; then
+    echo "ERROR: SSL certificate for ${domain} has EXPIRED. Renew: certbot renew"
+    exit 1
+  fi
+  if ! openssl x509 -checkend $(( SSL_MIN_DAYS * 86400 )) -noout -in "$cert" >/dev/null 2>&1; then
+    echo "WARNING: SSL certificate for ${domain} expires in less than ${SSL_MIN_DAYS} days. Schedule: certbot renew"
+  fi
+  expiry=$(openssl x509 -enddate -noout -in "$cert" | cut -d= -f2)
+  echo "SSL ${domain}: valid until ${expiry}"
+done
+
 COMPOSE=(docker-compose --project-directory . -f "$COMPOSE_FILE")
 
 echo "Starting Kitchen CRM production stack..."

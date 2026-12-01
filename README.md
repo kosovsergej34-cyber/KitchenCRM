@@ -54,6 +54,12 @@ S3_BUCKET=kitchen-crm
 
 SEED_ADMIN_EMAIL=owner@your-domain.ru
 SEED_ADMIN_PASSWORD=REPLACE_WITH_UNIQUE_STRONG_ADMIN_PASSWORD
+
+# SMS для OTP клиентского портала (обязательно в production,
+# иначе вход клиентов вернёт 503). Поддерживается smsc.ru.
+SMS_PROVIDER=smsc
+SMSC_LOGIN=REPLACE_WITH_SMSC_LOGIN
+SMSC_PASSWORD=REPLACE_WITH_SMSC_PASSWORD
 ```
 
 2. Сгенерировать секреты на сервере:
@@ -75,7 +81,9 @@ Docker entrypoint выполняет только версионные мигр�
 - Не запускайте `prisma/seed.ts` на рабочей базе: seed содержит демонстрационные заказы, клиентов и справочники.
 - MinIO опубликован только на loopback VPS (`127.0.0.1:9000/9001`); backend обращается к нему по внутренней Docker-сети.
 - В `DATABASE_URL` специальные символы пароля должны быть percent-encoded. В `DB_PASSWORD` для PostgreSQL указывается исходный пароль.
-- Перед первым production-развёртыванием и перед обновлениями обязательно создать и проверить резервную копию PostgreSQL и S3.
+- Перед первым production-развёртыванием и перед обновлениями обязательно создать и проверить резервную копию PostgreSQL и S3: `bash deploy/backup.sh` (скрипт проверяет дамп тестовым восстановлением и сверяет число объектов S3).
+- `deploy/deploy.sh` проверяет наличие и срок действия SSL-сертификатов Let's Encrypt для обоих доменов ДО запуска Nginx. Выпустить заранее: `certbot certonly --standalone -d crm.kosovmebel.ru -d client.kosovmebel.ru`.
+- При применении миграции уникальных номеров на существующей базе: миграция сама проверяет дубликаты номеров (documents/invoices/purchases) и останавливается с перечнем, если они есть.
 
 ## Безопасность
 
@@ -94,16 +102,26 @@ Docker entrypoint выполняет только версионные мигр�
 
 ## Локальная разработка
 
+Требуется запущенный PostgreSQL и файл `backend/.env`:
+
+```dotenv
+DATABASE_URL=postgresql://kitchen:password@localhost:5432/kitchen_crm?schema=public
+JWT_SECRET=dev-secret-minimum-32-characters-long!!
+NODE_ENV=development
+```
+
 ```bash
 cd backend
 npm ci
 npx prisma generate
-npm run dev
+npx prisma migrate deploy
+npm run seed          # демо-данные (только для разработки)
+npm run dev           # API на :4000
 
 # В отдельном терминале
 cd frontend
 npm ci
-npm run dev
+npm run dev           # Vite на :5173, proxy /api -> :4000
 ```
 
 API: `/api/v1`; проверка состояния: `/api/v1/health`.

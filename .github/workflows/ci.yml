@@ -90,6 +90,39 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+  compose:
+    name: Compose config validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate dev docker-compose.yml
+        env:
+          DB_PASSWORD: ci-dummy-password
+          JWT_SECRET: ci-dummy-jwt-secret-at-least-32-characters!!
+          S3_ACCESS_KEY: ci-dummy-access
+          S3_SECRET_KEY: ci-dummy-secret
+        run: docker compose -f docker-compose.yml config --quiet
+
+      - name: Validate production beget-docker-compose.yml
+        env:
+          DB_NAME: kitchen_crm
+          DB_USER: kitchen
+          DB_PASSWORD: ci-dummy-password
+          DATABASE_URL: postgresql://kitchen:ci-dummy-password@db:5432/kitchen_crm?schema=public
+          JWT_SECRET: ci-dummy-jwt-secret-at-least-32-characters!!
+          CORS_ORIGIN: https://crm.example.com
+          S3_ACCESS_KEY: ci-dummy-access
+          S3_SECRET_KEY: ci-dummy-secret
+          S3_BUCKET: kitchen-crm
+          SEED_ADMIN_EMAIL: ci@example.com
+          SEED_ADMIN_PASSWORD: ci-dummy-admin-password
+        run: docker compose --project-directory . -f deploy/beget-docker-compose.yml config --quiet
+
+      - name: Shell scripts syntax (deploy, backup)
+        run: bash -n deploy/deploy.sh && bash -n deploy/backup.sh
+
   security:
     name: Security audit
     runs-on: ubuntu-latest
