@@ -116,7 +116,7 @@ async function main() {
       number: 'KC-2026-0001',
       clientId: client1.id,
       managerId: manager.id,
-      status: 'MEASURED',
+      status: 'MEASUREMENT_DONE',
       totalAmount: 350000,
     },
   });
@@ -125,7 +125,7 @@ async function main() {
       number: 'KC-2026-0002',
       clientId: client2.id,
       managerId: manager.id,
-      status: 'CALCULATED',
+      status: 'CALC_APPROVED',
       totalAmount: 520000,
       paidAmount: 260000,
     },
@@ -135,7 +135,7 @@ async function main() {
       number: 'KC-2026-0003',
       clientId: client3.id,
       managerId: manager.id,
-      status: 'CREATED',
+      status: 'NEW_REQUEST',
     },
   });
   logger.info(`Создано заказов: 3`);

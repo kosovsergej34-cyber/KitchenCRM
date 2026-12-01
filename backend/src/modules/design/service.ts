@@ -69,7 +69,7 @@ export const designService = {
     if (!d) throw { status: 404, message: 'Проект не найден' };
     // Если проект утверждён — переводим заказ в DESIGNED
     if (status === 'APPROVED') {
-      await prisma.order.update({ where: { id: d.orderId }, data: { status: 'DESIGNED' } });
+      await prisma.order.update({ where: { id: d.orderId }, data: { status: 'DESIGN_REVIEW' } });
     }
     return prisma.designProject.update({ where: { id }, data: { status: status as any } });
   },

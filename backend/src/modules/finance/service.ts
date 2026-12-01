@@ -53,7 +53,7 @@ export const financeService = {
       // Проверка предоплаты 50% для запуска производства
       const order = await prisma.order.findUnique({ where: { id: p.orderId } });
       if (order && Number(order.totalAmount) > 0 && Number(order.paidAmount) >= Number(order.totalAmount) * 0.5) {
-        await prisma.order.update({ where: { id: p.orderId }, data: { status: 'CONTRACTED' } });
+        await prisma.order.update({ where: { id: p.orderId }, data: { status: 'CONTRACT' } });
       }
     }
     return updated;
@@ -109,7 +109,7 @@ export const financeService = {
       prisma.payment.aggregate({ _sum: { amount: true }, where: payWhere }),
       prisma.order.aggregate({ _sum: { totalAmount: true }, _count: true, where: orderWhere }),
       prisma.order.findMany({
-        where: { status: { notIn: ['CLOSED', 'COMPLETED', 'WARRANTY'] } },
+        where: { status: { notIn: ['CLOSING', 'ACCEPTANCE', 'WARRANTY'] } },
         select: { totalAmount: true, paidAmount: true },
       }),
     ]);

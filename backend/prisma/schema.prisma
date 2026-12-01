@@ -41,6 +41,7 @@ model User {
   designs             DesignProject[]
   installationsLead   Installation[]
   refreshTokens       RefreshToken[]
+  stageResponsible    OrderStage[]      @relation("StageResponsible")
 
   @@map("users")
 }
@@ -120,45 +121,99 @@ model Interaction {
 // ───────────────────────────── Заказы ─────────────────────────────
 
 enum OrderStatus {
-  CREATED
-  MEASURED
-  DESIGNED
-  CALCULATED
-  CONTRACTED
-  PRODUCTION
+  NEW_REQUEST
+  FIRST_CONTACT
+  QUALIFICATION
+  PRELIMINARY_CALC
+  MEASUREMENT_SCHEDULED
+  MEASUREMENT_DONE
+  DESIGNING
+  DESIGN_REVIEW
+  CALC_APPROVED
+  CONTRACT
+  PREPAYMENT
+  PRODUCTION_PREP
+  PRODUCTION_ACCEPTED
+  MANUFACTURING
+  READY
   DELIVERY
   INSTALLATION
-  COMPLETED
+  ACCEPTANCE
+  CLOSING
   WARRANTY
-  CLOSED
 }
 
 model Order {
-  id          String      @id @default(uuid())
-  number      String      @unique
-  clientId    String
-  client      Client      @relation(fields: [clientId], references: [id])
-  status      OrderStatus @default(CREATED)
-  managerId   String?
-  manager     User?       @relation("ManagerOrders", fields: [managerId], references: [id])
-  totalAmount Decimal     @default(0)
-  paidAmount  Decimal     @default(0)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  id              String      @id @default(uuid())
+  number          String      @unique
+  clientId        String
+  client          Client      @relation(fields: [clientId], references: [id])
+  status          OrderStatus @default(NEW_REQUEST)
+  managerId       String?
+  manager         User?       @relation("ManagerOrders", fields: [managerId], references: [id])
+  title           String?     @default("Кухня по индивидуальному проекту")
+  totalAmount     Decimal     @default(0)
+  paidAmount      Decimal     @default(0)
+  costAmount      Decimal     @default(0)  // себестоимость
+  plannedDate     DateTime?   // плановая дата сдачи
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 
-  items         OrderItem[]
-  measurements  Measurement[]
-  designs       DesignProject[]
-  calculations  Calculation[]
-  documents     Document[]
-  payments      Payment[]
-  invoices      Invoice[]
-  deliveries    Delivery[]
-  installations Installation[]
-  warranties    Warranty[]
-  productionJobs ProductionJob[] @relation("OrderProduction")
+  items           OrderItem[]
+  stages          OrderStage[]
+  measurements    Measurement[]
+  designs         DesignProject[]
+  calculations    Calculation[]
+  documents       Document[]
+  payments        Payment[]
+  invoices        Invoice[]
+  deliveries      Delivery[]
+  installations   Installation[]
+  warranties      Warranty[]
+  productionJobs  ProductionJob[] @relation("OrderProduction")
+  auditLogs       AuditLog[]
+  costs           OrderCost[]      @relation("OrderCost")
 
   @@map("orders")
+}
+
+// ───────────────────────────── Этапы заказа ─────────────────────────────
+// Каждый из 20 статусов — отдельная запись с датами и ответственным
+
+model OrderStage {
+  id              String      @id @default(uuid())
+  orderId         String
+  order           Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status          OrderStatus
+  statusOrder     Int         // порядковый номер (1-20)
+  plannedStart    DateTime?
+  plannedEnd      DateTime?
+  actualStart     DateTime?
+  actualEnd       DateTime?
+  responsibleId   String?
+  responsible     User?       @relation("StageResponsible", fields: [responsibleId], references: [id])
+  notes           String?
+  isCompleted     Boolean     @default(false)
+  createdAt       DateTime    @default(now())
+
+  @@unique([orderId, status])
+  @@map("order_stages")
+}
+
+// ───────────────────────────── Себестоимость заказа ─────────────────────────────
+
+model OrderCost {
+  id          String   @id @default(uuid())
+  orderId     String
+  order       Order    @relation("OrderCost", fields: [orderId], references: [id], onDelete: Cascade)
+  category    String   // corpus, facades, hardware, countertop, extras, production, delivery, installation, other
+  name        String
+  plannedCost Decimal  @default(0)
+  actualCost  Decimal  @default(0)
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@map("order_costs")
 }
 
 model OrderItem {
@@ -346,7 +401,53 @@ model ProductionJob {
   notes       String?
   createdAt   DateTime          @default(now())
 
+  discrepancies ProductionDiscrepancy[]
+
   @@map("production_jobs")
+}
+
+// ───────────────────────────── Контроль расхождений ─────────────────────────────
+
+enum DiscrepancyType {
+  MISSING_PART
+  DAMAGED
+  WRONG_SIZE
+  WRONG_EDGE
+  WRONG_COLOR
+  WRONG_HOLE
+  OTHER
+}
+
+enum DiscrepancyReason {
+  DESIGN_ERROR
+  PRODUCTION_ERROR
+  TRANSPORT_DAMAGE
+  CLIENT_CHANGE
+}
+
+enum DiscrepancyStatus {
+  REPORTED
+  IN_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+model ProductionDiscrepancy {
+  id              String             @id @default(uuid())
+  productionJobId String
+  productionJob   ProductionJob      @relation(fields: [productionJobId], references: [id], onDelete: Cascade)
+  type            DiscrepancyType
+  reason          DiscrepancyReason?
+  description     String
+  partName        String?            // название детали
+  partCount       Int      @default(1) // количество затронутых деталей
+  photoUrl        String?
+  status          DiscrepancyStatus @default(REPORTED)
+  costImpact      Decimal  @default(0) // стоимость переделки
+  resolvedAt      DateTime?
+  createdAt       DateTime           @default(now())
+
+  @@map("production_discrepancies")
 }
 
 // ───────────────────────────── Финансы ─────────────────────────────
@@ -493,6 +594,32 @@ model WarrantyClaim {
   @@map("warranty_claims")
 }
 
-// ───────────────────────────── Производство (связь с Order) ─────────────────────────────
-// Добавляем связь в Order через relation("OrderProduction") — Prisma требует,
-// чтобы модель ProductionJob уже была объявлена. Связь объявлена выше.
+// ───────────────────────────── Audit Log (история действий) ─────────────────────────────
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  STATUS_CHANGE
+  LOGIN
+  LOGOUT
+  FILE_UPLOAD
+}
+
+model AuditLog {
+  id          String       @id @default(uuid())
+  orderId     String?
+  order       Order?       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId      String?
+  action      AuditAction
+  entity      String       // client, order, payment, design, etc.
+  entityId    String?
+  description String
+  oldValue    String?
+  newValue    String?
+  ipAddress   String?
+  createdAt   DateTime     @default(now())
+
+  @@map("audit_logs")
+}
+

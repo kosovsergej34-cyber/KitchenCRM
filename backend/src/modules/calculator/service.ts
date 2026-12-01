@@ -74,7 +74,7 @@ export const calculatorService = {
     // Меняем статус заказа на CALCULATED и проставляем сумму
     await prisma.order.update({
       where: { id: c.orderId },
-      data: { status: 'CALCULATED', totalAmount: c.totalCost },
+      data: { status: 'CALC_APPROVED', totalAmount: c.totalCost },
     });
     return prisma.calculation.update({ where: { id }, data: { status: 'FINAL' } });
   },

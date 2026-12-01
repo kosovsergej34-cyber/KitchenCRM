@@ -91,7 +91,7 @@ export const deliveryService = {
     if (status === 'COMPLETED') {
       data.completedAt = new Date();
       // Переводим заказ в COMPLETED
-      await prisma.order.update({ where: { id: inst.orderId }, data: { status: 'COMPLETED' } });
+      await prisma.order.update({ where: { id: inst.orderId }, data: { status: 'ACCEPTANCE' } });
     }
     return prisma.installation.update({ where: { id }, data });
   },

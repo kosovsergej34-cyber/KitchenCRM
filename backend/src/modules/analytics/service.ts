@@ -45,7 +45,7 @@ export const analyticsService = {
         _sum: { amount: true },
       }),
       prisma.order.findMany({
-        where: { status: { notIn: ['CLOSED', 'WARRANTY'] } },
+        where: { status: { notIn: ['CLOSING', 'WARRANTY'] } },
         select: { totalAmount: true, paidAmount: true },
       }),
     ]);

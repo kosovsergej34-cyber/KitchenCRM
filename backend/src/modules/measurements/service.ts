@@ -65,7 +65,7 @@ export const measurementService = {
     const m = await prisma.measurement.findUnique({ where: { id } });
     if (!m) throw { status: 404, message: 'Замер не найден' };
     // Меняем статус заказа на MEASURED
-    await prisma.order.update({ where: { id: m.orderId }, data: { status: 'MEASURED' } });
+    await prisma.order.update({ where: { id: m.orderId }, data: { status: 'MEASUREMENT_DONE' } });
     return prisma.measurement.update({
       where: { id },
       data: {

@@ -21,6 +21,10 @@ import deliveryRouter from './modules/delivery/router.js';
 import portalRouter from './modules/portal/router.js';
 import warrantyRouter from './modules/warranty/router.js';
 import analyticsRouter from './modules/analytics/router.js';
+import stagesRouter from './modules/stages/router.js';
+import costsRouter from './modules/costs/router.js';
+import discrepanciesRouter from './modules/discrepancies/router.js';
+import auditRouter from './modules/audit/router.js';
 
 const app = express();
 
@@ -58,6 +62,10 @@ app.use('/api/deliveries', deliveryRouter.delivery); // /api/deliveries/*
 app.use('/api/installations', deliveryRouter.installation); // /api/installations/*
 app.use('/api/warranties', warrantyRouter);
 app.use('/api/analytics', analyticsRouter);
+app.use('/api/stages', stagesRouter);
+app.use('/api/costs', costsRouter);
+app.use('/api/discrepancies', discrepanciesRouter);
+app.use('/api/audit', auditRouter);
 
 // ── Обработка 404 ──
 app.use(notFoundHandler);

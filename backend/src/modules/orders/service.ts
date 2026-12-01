@@ -67,7 +67,7 @@ export const orderService = {
         number,
         clientId: data.clientId,
         managerId: data.managerId || null,
-        status: 'CREATED',
+        status: 'NEW_REQUEST',
       },
       include: { client: true },
     });
@@ -91,7 +91,7 @@ export const orderService = {
   async cancel(id: string) {
     const order = await prisma.order.findUnique({ where: { id } });
     if (!order) throw { status: 404, message: 'Заказ не найден' };
-    if (['COMPLETED', 'WARRANTY', 'CLOSED'].includes(order.status)) {
+    if (['ACCEPTANCE', 'CLOSING', 'WARRANTY'].includes(order.status)) {
       throw { status: 400, message: 'Нельзя отменить завершённый заказ' };
     }
     return prisma.order.delete({ where: { id } });

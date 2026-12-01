@@ -3,14 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, Descriptions, Tag, Button, Spin, Typography, Tabs, Table, Timeline, Space } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { ordersApi } from '../api';
-import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, type OrderStatus } from '../types';
+import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, ORDER_STATUS_FLOW, type OrderStatus } from '../types';
 
 const { Title } = Typography;
-
-const STATUS_FLOW: OrderStatus[] = [
-  'CREATED', 'MEASURED', 'DESIGNED', 'CALCULATED', 'CONTRACTED',
-  'PRODUCTION', 'DELIVERY', 'INSTALLATION', 'COMPLETED', 'WARRANTY', 'CLOSED',
-];
 
 const fmtMoney = (v: string | number) =>
   new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(Number(v));
@@ -28,9 +23,9 @@ export default function OrderDetail() {
   if (isLoading) return <div style={{ textAlign: 'center', padding: 48 }}><Spin size="large" /></div>;
   if (!order) return <div>Заказ не найден</div>;
 
-  const currentStatusIdx = STATUS_FLOW.indexOf(order.status);
+  const currentStatusIdx = ORDER_STATUS_FLOW.indexOf(order.status);
 
-  const timelineItems = STATUS_FLOW.map((s, idx) => ({
+  const timelineItems = ORDER_STATUS_FLOW.map((s, idx) => ({
     color: idx < currentStatusIdx ? 'green' : idx === currentStatusIdx ? 'blue' : 'gray',
     children: <span style={{ fontWeight: idx === currentStatusIdx ? 700 : 400 }}>{ORDER_STATUS_LABELS[s]}</span>,
   }));

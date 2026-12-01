@@ -44,8 +44,11 @@ export interface Interaction {
 }
 
 export type OrderStatus =
-  | 'CREATED' | 'MEASURED' | 'DESIGNED' | 'CALCULATED' | 'CONTRACTED'
-  | 'PRODUCTION' | 'DELIVERY' | 'INSTALLATION' | 'COMPLETED' | 'WARRANTY' | 'CLOSED';
+  | 'NEW_REQUEST' | 'FIRST_CONTACT' | 'QUALIFICATION' | 'PRELIMINARY_CALC'
+  | 'MEASUREMENT_SCHEDULED' | 'MEASUREMENT_DONE' | 'DESIGNING' | 'DESIGN_REVIEW'
+  | 'CALC_APPROVED' | 'CONTRACT' | 'PREPAYMENT' | 'PRODUCTION_PREP'
+  | 'PRODUCTION_ACCEPTED' | 'MANUFACTURING' | 'READY' | 'DELIVERY'
+  | 'INSTALLATION' | 'ACCEPTANCE' | 'CLOSING' | 'WARRANTY';
 
 export interface OrderItem {
   id: string;
@@ -61,8 +64,11 @@ export interface Order {
   clientId: string;
   status: OrderStatus;
   managerId?: string | null;
+  title?: string;
   totalAmount: string;
   paidAmount: string;
+  costAmount?: string;
+  plannedDate?: string;
   createdAt: string;
   updatedAt: string;
   client?: { id: string; firstName: string; lastName: string; phone: string; email?: string | null; address?: string | null };
@@ -89,32 +95,59 @@ export interface ApiResponse<T> {
 }
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  CREATED: 'Создан',
-  MEASURED: 'Замер выполнен',
-  DESIGNED: 'Проект готов',
-  CALCULATED: 'Расчёт готов',
-  CONTRACTED: 'Договор подписан',
-  PRODUCTION: 'В производстве',
+  NEW_REQUEST: 'Новая заявка',
+  FIRST_CONTACT: 'Первичный контакт',
+  QUALIFICATION: 'Квалификация',
+  PRELIMINARY_CALC: 'Предварительный расчёт',
+  MEASUREMENT_SCHEDULED: 'Замер запланирован',
+  MEASUREMENT_DONE: 'Замер выполнен',
+  DESIGNING: 'Проектирование',
+  DESIGN_REVIEW: 'Проект на согласовании',
+  CALC_APPROVED: 'Расчёт утверждён',
+  CONTRACT: 'Договор',
+  PREPAYMENT: 'Предоплата',
+  PRODUCTION_PREP: 'Подготовка производства',
+  PRODUCTION_ACCEPTED: 'У производства',
+  MANUFACTURING: 'Изготовление',
+  READY: 'Готовность',
   DELIVERY: 'Доставка',
   INSTALLATION: 'Монтаж',
-  COMPLETED: 'Завершён',
+  ACCEPTANCE: 'Приёмка',
+  CLOSING: 'Закрытие',
   WARRANTY: 'Гарантия',
-  CLOSED: 'Закрыт',
 };
 
 export const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
-  CREATED: 'default',
-  MEASURED: 'blue',
-  DESIGNED: 'cyan',
-  CALCULATED: 'geekblue',
-  CONTRACTED: 'gold',
-  PRODUCTION: 'orange',
+  NEW_REQUEST: 'default',
+  FIRST_CONTACT: 'blue',
+  QUALIFICATION: 'blue',
+  PRELIMINARY_CALC: 'cyan',
+  MEASUREMENT_SCHEDULED: 'cyan',
+  MEASUREMENT_DONE: 'cyan',
+  DESIGNING: 'geekblue',
+  DESIGN_REVIEW: 'gold',
+  CALC_APPROVED: 'geekblue',
+  CONTRACT: 'gold',
+  PREPAYMENT: 'gold',
+  PRODUCTION_PREP: 'orange',
+  PRODUCTION_ACCEPTED: 'orange',
+  MANUFACTURING: 'orange',
+  READY: 'green',
   DELIVERY: 'lime',
   INSTALLATION: 'green',
-  COMPLETED: 'volcano',
+  ACCEPTANCE: 'volcano',
+  CLOSING: 'volcano',
   WARRANTY: 'purple',
-  CLOSED: 'magenta',
 };
+
+// Полный список статусов по порядку (для timeline)
+export const ORDER_STATUS_FLOW: OrderStatus[] = [
+  'NEW_REQUEST', 'FIRST_CONTACT', 'QUALIFICATION', 'PRELIMINARY_CALC',
+  'MEASUREMENT_SCHEDULED', 'MEASUREMENT_DONE', 'DESIGNING', 'DESIGN_REVIEW',
+  'CALC_APPROVED', 'CONTRACT', 'PREPAYMENT', 'PRODUCTION_PREP',
+  'PRODUCTION_ACCEPTED', 'MANUFACTURING', 'READY', 'DELIVERY',
+  'INSTALLATION', 'ACCEPTANCE', 'CLOSING', 'WARRANTY',
+];
 
 export const CLIENT_SOURCE_LABELS: Record<string, string> = {
   WEBSITE: 'Сайт',

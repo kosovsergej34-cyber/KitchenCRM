@@ -59,7 +59,7 @@ export const documentService = {
     if (!d) throw { status: 404, message: 'Документ не найден' };
     // Если договор подписан — переводим заказ в CONTRACTED
     if (status === 'SIGNED' && d.type === 'CONTRACT') {
-      await prisma.order.update({ where: { id: d.orderId }, data: { status: 'CONTRACTED' } });
+      await prisma.order.update({ where: { id: d.orderId }, data: { status: 'CONTRACT' } });
     }
     return prisma.document.update({
       where: { id },

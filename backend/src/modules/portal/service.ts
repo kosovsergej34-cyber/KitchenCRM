@@ -87,7 +87,7 @@ export const portalService = {
       data: { status: action as any },
     });
     if (action === 'APPROVED') {
-      await prisma.order.update({ where: { id: design.orderId }, data: { status: 'DESIGNED' } });
+      await prisma.order.update({ where: { id: design.orderId }, data: { status: 'DESIGN_REVIEW' } });
     }
     return updated;
   },
