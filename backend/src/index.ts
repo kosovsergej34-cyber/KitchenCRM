@@ -6,7 +6,6 @@ import config from './config/env.js';
 import { logger } from './config/logger.js';
 import { errorHandler } from './middleware/error.js';
 import { notFoundHandler } from './middleware/notFound.js';
-import { rateLimiter } from './middleware/rateLimit.js';
 
 // Модули
 import authRouter from './modules/auth/router.js';
@@ -76,7 +75,6 @@ app.use(cors({
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(rateLimiter);
 
 if (config.isDev) {
   app.use(morgan('dev'));
@@ -134,7 +132,7 @@ const server = app.listen(config.port, () => {
   logger.info(`   Режим: ${config.nodeEnv}`);
   logger.info(`   API: ${v1}`);
   logger.info(`   CORS: ${config.corsOrigin}`);
-  logger.info(`   Rate limit: 100 req / 15 min / IP`);
+  logger.info(`   Rate limit: login 20 req / 15 min / IP; refresh 120 req / 15 min / IP`);
   logger.info(`   Helmet: CSP + HSTS + frame-ancestors:none`);
 
   // Запуск фоновых задач
