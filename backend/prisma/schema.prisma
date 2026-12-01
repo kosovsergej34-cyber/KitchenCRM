@@ -821,6 +821,7 @@ model BazisProject {
 
   parts         BazisPart[]
 
+  @@unique([orderId, manifestHash])
   @@map("bazis_projects")
 }
 
