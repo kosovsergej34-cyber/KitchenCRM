@@ -32,6 +32,7 @@ import bazisRouter from './modules/bazis/router.js';
 import messagesRouter from './modules/messages/router.js';
 import calendarRouter from './modules/calendar/router.js';
 import consentsRouter from './modules/consents/router.js';
+import purchasesRouter from './modules/purchases/router.js';
 
 const app = express();
 
@@ -80,6 +81,7 @@ app.use('/api/bazis', bazisRouter);
 app.use('/api/messages', messagesRouter);
 app.use('/api/calendar', calendarRouter);
 app.use('/api/consents', consentsRouter);
+app.use('/api/purchases', purchasesRouter);
 
 // ── Обработка 404 ──
 app.use(notFoundHandler);

@@ -4,7 +4,7 @@ import {
   ToolOutlined, BgColorsOutlined, CalculatorOutlined, FileTextOutlined, ForkOutlined,
   DollarOutlined, TruckOutlined, SafetyCertificateOutlined, BarChartOutlined, GlobalOutlined,
   CalendarOutlined, MessageOutlined, ThunderboltOutlined, SwapOutlined, WalletOutlined,
-  ApartmentOutlined, SafetyOutlined,
+  ApartmentOutlined, SafetyOutlined, ShoppingCartOutlined as PurchaseIcon,
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../hooks/useAuth';
@@ -22,6 +22,7 @@ const menuItems = [
   { key: '/documents', icon: <FileTextOutlined />, label: 'Документы' },
   { key: '/production', icon: <ForkOutlined />, label: 'Производство' },
   { key: '/finance', icon: <DollarOutlined />, label: 'Финансы' },
+  { key: '/purchases', icon: <PurchaseIcon />, label: 'Закупки' },
   { key: '/delivery', icon: <TruckOutlined />, label: 'Доставка и монтаж' },
   { key: '/warranty', icon: <SafetyCertificateOutlined />, label: 'Гарантия' },
   { key: '/analytics', icon: <BarChartOutlined />, label: 'Аналитика' },

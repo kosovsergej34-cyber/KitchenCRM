@@ -26,6 +26,7 @@ import Bazis from './pages/Bazis';
 import Messages from './pages/Messages';
 import CalendarPage from './pages/CalendarPage';
 import Consents from './pages/Consents';
+import Purchases from './pages/Purchases';
 
 export default function App() {
   const { isAuthenticated, setAuth, logout } = useAuthStore();
@@ -78,6 +79,7 @@ export default function App() {
         <Route path="/messages" element={<Messages />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/consents" element={<Consents />} />
+        <Route path="/purchases" element={<Purchases />} />
         <Route path="/portal" element={<Portal />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

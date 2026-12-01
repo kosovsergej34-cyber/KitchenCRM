@@ -181,6 +181,7 @@ model Order {
   bazisProjects   BazisProject[]   @relation("OrderBazis")
   messages        MessageLog[]     @relation("OrderMessages")
   calendarEvents  CalendarEvent[]  @relation("OrderCalendarEvents")
+  purchases       PurchaseRequest[] @relation("OrderPurchases")
 
   @@map("orders")
 }
@@ -934,6 +935,94 @@ model ConsentRecord {
   createdAt   DateTime       @default(now())
 
   @@map("consent_records")
+}
+
+// ───────────────────────────── Закупки (5.5) ─────────────────────────────
+
+enum PurchaseRequestStatus {
+  DRAFT
+  APPROVED
+  ORDERED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CLOSED
+  CANCELLED
+}
+
+model PurchaseRequest {
+  id          String                @id @default(uuid())
+  orderId     String?
+  order       Order?                @relation("OrderPurchases", fields: [orderId], references: [id], onDelete: Cascade)
+  number      String                @unique
+  status      PurchaseRequestStatus @default(DRAFT)
+  supplierId  String?
+  supplier    Supplier?             @relation(fields: [supplierId], references: [id])
+  totalAmount Decimal               @default(0)
+  notes       String?
+  approvedBy  String?
+  approvedAt  DateTime?
+  orderedAt   DateTime?
+  closedAt    DateTime?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  items        PurchaseItem[]
+  deliveries   PurchaseDelivery[]
+
+  @@map("purchase_requests")
+}
+
+model PurchaseItem {
+  id               String   @id @default(uuid())
+  purchaseRequestId String
+  purchaseRequest   PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  name             String
+  materialCode     String?
+  quantity         Decimal
+  unit             String
+  unitPrice        Decimal  @default(0)
+  receivedQuantity Decimal  @default(0)
+  notes            String?
+
+  @@map("purchase_items")
+}
+
+enum PurchaseDeliveryStatus {
+  PENDING
+  RECEIVED
+  CHECKED
+  REJECTED
+}
+
+model PurchaseDelivery {
+  id                String         @id @default(uuid())
+  purchaseRequestId String
+  purchaseRequest   PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  number            String
+  status            PurchaseDeliveryStatus @default(PENDING)
+  receivedAt        DateTime?
+  checkedAt         DateTime?
+  notes             String?
+  createdAt         DateTime       @default(now())
+
+  @@map("purchase_deliveries")
+}
+
+// ───────────────────────────── Поставщики ─────────────────────────────
+
+model Supplier {
+  id            String   @id @default(uuid())
+  name          String
+  contactPerson String?
+  phone         String?
+  email         String?
+  inn           String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  purchaseRequests PurchaseRequest[]
+
+  @@map("suppliers")
 }
 
 
