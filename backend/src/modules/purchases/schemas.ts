@@ -19,7 +19,11 @@ export const updatePurchaseStatusSchema = z.object({
 });
 
 export const createDeliverySchema = z.object({
-  purchaseRequestId: z.string().uuid(),
+  items: z.array(z.object({
+    purchaseItemId: z.string().uuid(),
+    receivedQuantity: z.number().min(0.01),
+    note: z.string().optional(),
+  })).min(1, 'Добавьте хотя бы одну строку поступления'),
   notes: z.string().optional(),
 });
 

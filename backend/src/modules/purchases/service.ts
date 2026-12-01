@@ -30,8 +30,8 @@ export const purchaseService = {
       include: {
         order: true,
         supplier: true,
-        items: true,
-        deliveries: { orderBy: { createdAt: 'desc' } },
+        items: { include: { deliveryItems: true } },
+        deliveries: { orderBy: { createdAt: 'desc' }, include: { items: true } },
       },
     });
     if (!p) throw { status: 404, message: 'Заявка на закупку не найдена' };
@@ -49,26 +49,28 @@ export const purchaseService = {
     const number = generateDocNumber('PUR', seq + 1);
     const total = data.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
 
-    return prisma.purchaseRequest.create({
-      data: {
-        number,
-        orderId: data.orderId || null,
-        supplierId: data.supplierId || null,
-        notes: data.notes || null,
-        totalAmount: total,
-        status: 'DRAFT',
-        items: {
-          create: data.items.map((i) => ({
-            name: i.name,
-            materialCode: i.materialCode || null,
-            quantity: i.quantity,
-            unit: i.unit,
-            unitPrice: i.unitPrice,
-            notes: i.notes || null,
-          })),
+    return prisma.$transaction(async (tx) => {
+      return tx.purchaseRequest.create({
+        data: {
+          number,
+          orderId: data.orderId || null,
+          supplierId: data.supplierId || null,
+          notes: data.notes || null,
+          totalAmount: total,
+          status: 'DRAFT',
+          items: {
+            create: data.items.map((i) => ({
+              name: i.name,
+              materialCode: i.materialCode || null,
+              quantity: i.quantity,
+              unit: i.unit,
+              unitPrice: i.unitPrice,
+              notes: i.notes || null,
+            })),
+          },
         },
-      },
-      include: { items: true },
+        include: { items: true },
+      });
     });
   },
 
@@ -82,13 +84,83 @@ export const purchaseService = {
     return prisma.purchaseRequest.update({ where: { id }, data: updateData });
   },
 
-  async addDelivery(purchaseRequestId: string, notes?: string) {
-    const p = await prisma.purchaseRequest.findUnique({ where: { id: purchaseRequestId } });
-    if (!p) throw { status: 404, message: 'Заявка не найдена' };
-    const seq = await prisma.purchaseDelivery.count({ where: { purchaseRequestId } });
-    const number = `${p.number}-D${seq + 1}`;
-    return prisma.purchaseDelivery.create({
-      data: { purchaseRequestId, number, notes: notes || null, status: 'PENDING' },
+  /** Создать поступление со строками — транзакционно */
+  async addDelivery(purchaseRequestId: string, items: { purchaseItemId: string; receivedQuantity: number; note?: string }[], notes?: string) {
+    return prisma.$transaction(async (tx) => {
+      const p = await tx.purchaseRequest.findUnique({
+        where: { id: purchaseRequestId },
+        include: { items: true, supplier: true },
+      });
+      if (!p) throw { status: 404, message: 'Заявка не найдена' };
+
+      // Проверка соответствия поставщика
+      if (!p.supplierId) {
+        throw { status: 400, message: 'Поставщик не назначен. Назначьте поставщика перед приёмкой.' };
+      }
+
+      // Проверка: суммарное поступление не превышает заказанное количество
+      for (const item of items) {
+        const pi = p.items.find((i) => i.id === item.purchaseItemId);
+        if (!pi) throw { status: 400, message: `Позиция ${item.purchaseItemId} не найдена в заявке` };
+        const alreadyReceived = Number(pi.receivedQuantity);
+        if (alreadyReceived + item.receivedQuantity > Number(pi.quantity)) {
+          throw {
+            status: 400,
+            message: `Превышение количества: позиция "${pi.name}", заказано ${pi.quantity}, уже получено ${alreadyReceived}, поступление ${item.receivedQuantity}`,
+          };
+        }
+      }
+
+      const seq = await tx.purchaseDelivery.count({ where: { purchaseRequestId } });
+      const number = `${p.number}-D${seq + 1}`;
+
+      // Создаём поступление со строками
+      const delivery = await tx.purchaseDelivery.create({
+        data: {
+          purchaseRequestId,
+          number,
+          notes: notes || null,
+          status: 'RECEIVED',
+          receivedAt: new Date(),
+          items: {
+            create: items.map((item) => ({
+              purchaseItemId: item.purchaseItemId,
+              receivedQuantity: item.receivedQuantity,
+              note: item.note || null,
+            })),
+          },
+        },
+        include: { items: true },
+      });
+
+      // Обновляем receivedQuantity по каждой позиции
+      for (const item of items) {
+        const pi = p.items.find((i) => i.id === item.purchaseItemId)!;
+        const newReceived = Number(pi.receivedQuantity) + item.receivedQuantity;
+        await tx.purchaseItem.update({
+          where: { id: item.purchaseItemId },
+          data: { receivedQuantity: newReceived },
+        });
+      }
+
+      // Проверяем: все ли позиции полностью получены
+      const refreshedItems = await tx.purchaseItem.findMany({ where: { purchaseRequestId } });
+      const allReceived = refreshedItems.every((i) => Number(i.receivedQuantity) >= Number(i.quantity));
+      const partiallyReceived = refreshedItems.some((i) => Number(i.receivedQuantity) > 0) && !allReceived;
+
+      if (allReceived) {
+        await tx.purchaseRequest.update({
+          where: { id: purchaseRequestId },
+          data: { status: 'RECEIVED' },
+        });
+      } else if (partiallyReceived) {
+        await tx.purchaseRequest.update({
+          where: { id: purchaseRequestId },
+          data: { status: 'PARTIALLY_RECEIVED' },
+        });
+      }
+
+      return delivery;
     });
   },
 

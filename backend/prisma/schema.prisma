@@ -981,6 +981,8 @@ model PurchaseItem {
   receivedQuantity Decimal  @default(0)
   notes            String?
 
+  deliveryItems    PurchaseDeliveryItem[]
+
   @@map("purchase_items")
 }
 
@@ -1002,7 +1004,23 @@ model PurchaseDelivery {
   notes             String?
   createdAt         DateTime       @default(now())
 
+  items             PurchaseDeliveryItem[]
+
   @@map("purchase_deliveries")
+}
+
+// Строки поступления — сколько получено по каждой позиции
+model PurchaseDeliveryItem {
+  id              String   @id @default(uuid())
+  deliveryId      String
+  delivery        PurchaseDelivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  purchaseItemId  String
+  purchaseItem    PurchaseItem    @relation(fields: [purchaseItemId], references: [id])
+  receivedQuantity Decimal         // количество в данном поступлении
+  note            String?
+  createdAt       DateTime        @default(now())
+
+  @@map("purchase_delivery_items")
 }
 
 // ───────────────────────────── Поставщики ─────────────────────────────

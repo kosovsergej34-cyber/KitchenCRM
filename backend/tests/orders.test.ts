@@ -31,7 +31,7 @@ describe('orders schemas', () => {
 
   describe('updateOrderStatusSchema', () => {
     it('принимает валидный статус', () => {
-      const result = updateOrderStatusSchema.safeParse({ status: 'PRODUCTION' });
+      const result = updateOrderStatusSchema.safeParse({ status: 'MANUFACTURING' });
       expect(result.success).toBe(true);
     });
 
@@ -40,10 +40,13 @@ describe('orders schemas', () => {
       expect(result.success).toBe(false);
     });
 
-    it('принимает все 11 статусов', () => {
+    it('принимает все 20 статусов', () => {
       const statuses = [
-        'CREATED', 'MEASURED', 'DESIGNED', 'CALCULATED', 'CONTRACTED',
-        'PRODUCTION', 'DELIVERY', 'INSTALLATION', 'COMPLETED', 'WARRANTY', 'CLOSED',
+        'NEW_REQUEST', 'FIRST_CONTACT', 'QUALIFICATION', 'PRELIMINARY_CALC',
+        'MEASUREMENT_SCHEDULED', 'MEASUREMENT_DONE', 'DESIGNING', 'DESIGN_REVIEW',
+        'CALC_APPROVED', 'CONTRACT', 'PREPAYMENT', 'PRODUCTION_PREP',
+        'PRODUCTION_ACCEPTED', 'MANUFACTURING', 'READY', 'DELIVERY',
+        'INSTALLATION', 'ACCEPTANCE', 'CLOSING', 'WARRANTY',
       ];
       for (const status of statuses) {
         const result = updateOrderStatusSchema.safeParse({ status });

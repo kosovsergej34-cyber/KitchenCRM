@@ -37,9 +37,9 @@ router.patch('/:id/status', validateParams(idParam), validateBody(updatePurchase
   sendSuccess(res, await purchaseService.updateStatus(req.params.id, req.body.status, req.user?.userId));
 }));
 
-// ── Поступления ──
+// ── Поступления со строками ──
 router.post('/:id/deliveries', validateParams(idParam), validateBody(createDeliverySchema), asyncHandler(async (req, res) => {
-  sendSuccess(res, await purchaseService.addDelivery(req.params.id, req.body.notes), 201);
+  sendSuccess(res, await purchaseService.addDelivery(req.params.id, req.body.items, req.body.notes), 201);
 }));
 
 router.patch('/deliveries/:id', validateParams(idParam), validateBody(updateDeliverySchema), asyncHandler(async (req, res) => {
