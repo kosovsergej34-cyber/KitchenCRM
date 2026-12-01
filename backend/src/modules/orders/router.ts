@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { orderService } from './service.js';
 import { validateBody, validateQuery, validateParams } from '../../middleware/validate.js';
-import { authMiddleware } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess, sendPaginated } from '../../utils/response.js';
 import {
@@ -40,6 +40,7 @@ router.get(
 // POST /api/orders
 router.post(
   '/',
+  requireRole('OWNER', 'MANAGER'),
   validateBody(createOrderSchema),
   asyncHandler(async (req, res) => {
     const order = await orderService.create(req.body);
@@ -50,6 +51,7 @@ router.post(
 // PATCH /api/orders/:id
 router.patch(
   '/:id',
+  requireRole('OWNER', 'MANAGER'),
   validateParams(idParam),
   validateBody(updateOrderSchema),
   asyncHandler(async (req, res) => {
@@ -60,6 +62,7 @@ router.patch(
 // PATCH /api/orders/:id/status
 router.patch(
   '/:id/status',
+  requireRole('OWNER', 'MANAGER'),
   validateParams(idParam),
   validateBody(updateOrderStatusSchema),
   asyncHandler(async (req, res) => {
@@ -67,9 +70,10 @@ router.patch(
   })
 );
 
-// DELETE /api/orders/:id
+// DELETE /api/orders/:id (отмена — без физического удаления)
 router.delete(
   '/:id',
+  requireRole('OWNER', 'MANAGER'),
   validateParams(idParam),
   asyncHandler(async (req, res) => {
     await orderService.cancel(req.params.id);

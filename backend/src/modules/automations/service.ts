@@ -143,7 +143,26 @@ export const automationService = {
   async executeAction(actionType: string, orderId?: string, entityId?: string) {
     switch (actionType) {
       case 'CREATE_CLIENT':
-        return { action: 'create_client', note: 'Клиент создаётся при регистрации заявки' };
+        // Создаём клиента на основе данных заявки
+        if (entityId) {
+          // entityId содержит телефон клиента
+          const phone = entityId;
+          const existing = await prisma.client.findUnique({ where: { phone } });
+          if (!existing) {
+            await prisma.client.create({
+              data: {
+                firstName: 'Новый',
+                lastName: 'Клиент',
+                phone,
+                status: 'NEW',
+                source: 'OTHER',
+              },
+            });
+            return { action: 'client_created', phone };
+          }
+          return { action: 'client_exists', phone };
+        }
+        return { action: 'create_client_skipped' };
 
       case 'CREATE_REMINDER':
         if (orderId) {

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { productionService } from './service.js';
 import { validateBody, validateQuery, validateParams } from '../../middleware/validate.js';
-import { authMiddleware } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess, sendPaginated } from '../../utils/response.js';
 import {
@@ -28,11 +28,11 @@ router.get('/jobs/:id', validateParams(idParam), asyncHandler(async (req, res) =
   sendSuccess(res, await productionService.getJob(req.params.id));
 }));
 
-router.post('/jobs', validateBody(createProductionJobSchema), asyncHandler(async (req, res) => {
+router.post('/jobs', requireRole('OWNER', 'MANAGER'), validateBody(createProductionJobSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await productionService.createJob(req.body), 201);
 }));
 
-router.patch('/jobs/:id/status', validateParams(idParam), validateBody(updateJobStatusSchema), asyncHandler(async (req, res) => {
+router.patch('/jobs/:id/status', requireRole('OWNER', 'MANAGER', 'PRODUCTION'), validateParams(idParam), validateBody(updateJobStatusSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await productionService.updateJobStatus(req.params.id, req.body.status));
 }));
 
@@ -41,11 +41,11 @@ router.get('/partners', asyncHandler(async (_req, res) => {
   sendSuccess(res, await productionService.listPartners());
 }));
 
-router.post('/partners', validateBody(createPartnerSchema), asyncHandler(async (req, res) => {
+router.post('/partners', requireRole('OWNER', 'MANAGER'), validateBody(createPartnerSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await productionService.createPartner(req.body), 201);
 }));
 
-router.patch('/partners/:id', validateParams(idParam), validateBody(updatePartnerSchema), asyncHandler(async (req, res) => {
+router.patch('/partners/:id', requireRole('OWNER', 'MANAGER'), validateParams(idParam), validateBody(updatePartnerSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await productionService.updatePartner(req.params.id, req.body));
 }));
 
