@@ -25,6 +25,13 @@ import stagesRouter from './modules/stages/router.js';
 import costsRouter from './modules/costs/router.js';
 import discrepanciesRouter from './modules/discrepancies/router.js';
 import auditRouter from './modules/audit/router.js';
+import automationsRouter from './modules/automations/router.js';
+import changesRouter from './modules/changes/router.js';
+import taxesRouter from './modules/taxes/router.js';
+import bazisRouter from './modules/bazis/router.js';
+import messagesRouter from './modules/messages/router.js';
+import calendarRouter from './modules/calendar/router.js';
+import consentsRouter from './modules/consents/router.js';
 
 const app = express();
 
@@ -66,6 +73,13 @@ app.use('/api/stages', stagesRouter);
 app.use('/api/costs', costsRouter);
 app.use('/api/discrepancies', discrepanciesRouter);
 app.use('/api/audit', auditRouter);
+app.use('/api/automations', automationsRouter);
+app.use('/api/changes', changesRouter);
+app.use('/api/taxes', taxesRouter);
+app.use('/api/bazis', bazisRouter);
+app.use('/api/messages', messagesRouter);
+app.use('/api/calendar', calendarRouter);
+app.use('/api/consents', consentsRouter);
 
 // ── Обработка 404 ──
 app.use(notFoundHandler);

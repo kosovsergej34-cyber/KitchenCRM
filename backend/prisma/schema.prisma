@@ -89,6 +89,9 @@ model Client {
 
   interactions Interaction[]
   orders       Order[]
+  messages     MessageLog[]
+  calendarEvents CalendarEvent[] @relation("ClientCalendarEvents")
+  consents     ConsentRecord[]
 
   @@map("clients")
 }
@@ -173,6 +176,11 @@ model Order {
   productionJobs  ProductionJob[] @relation("OrderProduction")
   auditLogs       AuditLog[]
   costs           OrderCost[]      @relation("OrderCost")
+  changeRequests  ChangeRequest[]  @relation("OrderChanges")
+  taxReceipts     TaxReceipt[]     @relation("OrderTaxReceipts")
+  bazisProjects   BazisProject[]   @relation("OrderBazis")
+  messages        MessageLog[]     @relation("OrderMessages")
+  calendarEvents  CalendarEvent[]  @relation("OrderCalendarEvents")
 
   @@map("orders")
 }
@@ -622,4 +630,310 @@ model AuditLog {
 
   @@map("audit_logs")
 }
+
+// ───────────────────────────── Автоматизации (6.2) ─────────────────────────────
+
+enum AutomationEvent {
+  NEW_REQUEST
+  REQUEST_NO_RESPONSE
+  MEASUREMENT_SCHEDULED
+  MEASUREMENT_DONE
+  DESIGN_APPROVED
+  CONTRACT_SIGNED
+  PREPAYMENT_RECEIVED
+  PRODUCTION_SENT
+  PRODUCTION_DEADLINE
+  DEFECT_FOUND
+  INSTALLATION_DONE
+  ORDER_CLOSED
+}
+
+enum AutomationActionType {
+  CREATE_CLIENT
+  CREATE_REMINDER
+  ADD_TO_CALENDAR
+  CREATE_TASK
+  CREATE_FINAL_ESTIMATE
+  FIX_OBLIGATIONS
+  UPDATE_PAYMENT_STATUS
+  CREATE_DEADLINE
+  SEND_REMINDER
+  CREATE_REPAIR_TASK
+  CREATE_DELIVERY_DOCS
+  START_WARRANTY
+}
+
+enum AutomationStatus {
+  ACTIVE
+  DISABLED
+  ERROR
+}
+
+model AutomationRule {
+  id              String              @id @default(uuid())
+  name            String
+  event           AutomationEvent
+  actionType      AutomationActionType
+  condition       String?             // JSON-условие
+  requireConfirm  Boolean             @default(false) // ручное подтверждение
+  isActive        Boolean             @default(true)
+  status          AutomationStatus    @default(ACTIVE)
+  lastRunAt       DateTime?
+  lastError       String?
+  retryCount      Int                 @default(0)
+  maxRetries      Int                 @default(3)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  executions      AutomationExecution[]
+
+  @@map("automation_rules")
+}
+
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+  SKIPPED
+  AWAITING_CONFIRM
+}
+
+model AutomationExecution {
+  id          String           @id @default(uuid())
+  ruleId      String
+  rule        AutomationRule   @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  orderId     String?
+  entityId    String?
+  status      ExecutionStatus  @default(PENDING)
+  result      String?
+  error       String?
+  attempt     Int              @default(0)
+  confirmedBy String?
+  confirmedAt DateTime?
+  createdAt   DateTime         @default(now())
+  completedAt DateTime?
+
+  @@map("automation_executions")
+}
+
+// ───────────────────────────── Управление изменениями (6.3) ─────────────────────────────
+
+enum ChangeRequestStatus {
+  DRAFT
+  PENDING_CLIENT
+  APPROVED
+  REJECTED
+  IMPLEMENTED
+}
+
+enum ChangeInitiator {
+  CLIENT
+  MANAGER
+  PRODUCTION
+}
+
+model ChangeRequest {
+  id              String              @id @default(uuid())
+  orderId         String
+  order           Order               @relation("OrderChanges", fields: [orderId], references: [id], onDelete: Cascade)
+  designId        String?
+  initiator       ChangeInitiator     @default(CLIENT)
+  description     String              // что изменилось
+  reason          String?
+  costDelta       Decimal             @default(0) // разница стоимости
+  costDeltaPlanned Decimal            @default(0)
+  scheduleDelta   Int                 @default(0) // изменение срока в днях
+  status          ChangeRequestStatus @default(DRAFT)
+  oldVersion      String?             // ссылка на старую версию проекта
+  newVersion      String?             // ссылка на новую версию
+  clientDecision  String?
+  clientDecidedAt DateTime?
+  sentToProduction Boolean            @default(false)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@map("change_requests")
+}
+
+// ───────────────────────────── Налоговый учёт НПД (6.4) ─────────────────────────────
+
+enum ReceiptStatus {
+  NOT_FORMED
+  FORMED
+  SENT_TO_CLIENT
+  REJECTED
+}
+
+model TaxReceipt {
+  id              String         @id @default(uuid())
+  orderId         String?
+  order           Order?         @relation("OrderTaxReceipts", fields: [orderId], references: [id], onDelete: Cascade)
+  amount          Decimal
+  receivedAt      DateTime
+  serviceName     String         // наименование услуги/реализации
+  status          ReceiptStatus  @default(NOT_FORMED)
+  receiptNumber   String?
+  receiptUrl      String?
+  sentToClientAt  DateTime?
+  createdAt       DateTime       @default(now())
+
+  @@map("tax_receipts")
+}
+
+// ───────────────────────────── БАЗИС-коннектор (7.1) ─────────────────────────────
+
+model BazisProject {
+  id            String   @id @default(uuid())
+  orderId       String
+  order         Order    @relation("OrderBazis", fields: [orderId], references: [id], onDelete: Cascade)
+  designId      String?
+  version       Int      @default(1)
+  sourceFileUrl String?  // исходный файл B3D
+  importStatus  String   @default("pending") // pending, imported, error
+  importError   String?
+  partsCount    Int      @default(0)
+  materialsCount Int     @default(0)
+  hardwareCount Int      @default(0)
+  importedAt    DateTime?
+  createdAt     DateTime @default(now())
+
+  parts         BazisPart[]
+
+  @@map("bazis_projects")
+}
+
+model BazisPart {
+  id            String      @id @default(uuid())
+  bazisProjectId String
+  bazisProject  BazisProject @relation(fields: [bazisProjectId], references: [id], onDelete: Cascade)
+  name          String
+  quantity      Int         @default(1)
+  length        Float?
+  width         Float?
+  thickness     Float?
+  materialCode  String?     // код материала в БАЗИС
+  materialName  String?
+  edgeInfo      String?     // JSON с кромками
+  operations    String?     // JSON с операциями
+  holes         String?     // JSON с присадками
+  createdAt     DateTime    @default(now())
+
+  @@map("bazis_parts")
+}
+
+// Таблица соответствия материалов БАЗИС → справочник системы
+model BazisMaterialMapping {
+  id              String   @id @default(uuid())
+  bazisCode       String   @unique
+  bazisName       String
+  systemMaterialId String?  // ссылка на PriceItem
+  systemName      String?
+  category        String?  // corpus, facades, hardware
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("bazis_material_mappings")
+}
+
+// ───────────────────────────── Единый журнал сообщений (7.3) ─────────────────────────────
+
+enum MessageChannel {
+  PHONE
+  WHATSAPP
+  TELEGRAM
+  EMAIL
+  AVITO
+  WEBSITE
+  MANUAL
+}
+
+enum MessageDirection {
+  INCOMING
+  OUTGOING
+}
+
+enum MessageDeliveryStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+model MessageLog {
+  id            String           @id @default(uuid())
+  channelId     String?          // ссылка на канал-источник (Avito и т.д.)
+  channel       MessageChannel
+  direction     MessageDirection
+  sender        String
+  recipient     String
+  body          String
+  attachments   String?          // JSON массив URL
+  clientId      String?
+  client        Client?          @relation(fields: [clientId], references: [id])
+  orderId       String?
+  order         Order?           @relation("OrderMessages", fields: [orderId], references: [id], onDelete: Cascade)
+  deliveryStatus MessageDeliveryStatus @default(PENDING)
+  externalId    String?          // ID во внешней системе
+  createdAt     DateTime         @default(now())
+
+  @@map("message_logs")
+}
+
+// ───────────────────────────── Календарь (7.4) ─────────────────────────────
+
+enum CalendarEventType {
+  MEASUREMENT
+  CLIENT_MEETING
+  DESIGN_REVIEW
+  PRODUCTION_DEADLINE
+  DELIVERY
+  INSTALLATION
+  PAYMENT_DUE
+  REMINDER
+  OTHER
+}
+
+model CalendarEvent {
+  id          String             @id @default(uuid())
+  type        CalendarEventType
+  title       String
+  description String?
+  orderId     String?
+  order       Order?             @relation("OrderCalendarEvents", fields: [orderId], references: [id], onDelete: Cascade)
+  clientId    String?
+  client      Client?            @relation("ClientCalendarEvents", fields: [clientId], references: [id])
+  startAt     DateTime
+  endAt       DateTime?
+  location    String?
+  isAllDay    Boolean            @default(false)
+  isCompleted Boolean            @default(false)
+  assignedTo  String?
+  createdAt   DateTime           @default(now())
+
+  @@map("calendar_events")
+}
+
+// ───────────────────────────── Согласия на обработку ПД (8.1) ─────────────────────────────
+
+enum ConsentStatus {
+  ACTIVE
+  WITHDRAWN
+}
+
+model ConsentRecord {
+  id          String         @id @default(uuid())
+  clientId    String
+  client      Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  version     String         // редакция политики
+  status      ConsentStatus  @default(ACTIVE)
+  givenAt     DateTime       @default(now())
+  withdrawnAt DateTime?
+  ipAddress   String?
+  createdAt   DateTime       @default(now())
+
+  @@map("consent_records")
+}
+
 
