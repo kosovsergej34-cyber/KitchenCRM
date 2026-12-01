@@ -35,6 +35,7 @@ import calendarRouter from './modules/calendar/router.js';
 import consentsRouter from './modules/consents/router.js';
 import purchasesRouter from './modules/purchases/router.js';
 import filesRouter from './modules/files/router.js';
+import { startAutomationScheduler, startOtpCleanup } from './services/scheduler.js';
 
 const app = express();
 
@@ -132,6 +133,10 @@ const server = app.listen(config.port, () => {
   logger.info(`   CORS: ${config.corsOrigin}`);
   logger.info(`   Rate limit: 100 req / 15 min / IP`);
   logger.info(`   Helmet: CSP + HSTS + frame-ancestors:none`);
+
+  // Запуск фоновых задач
+  startAutomationScheduler();
+  startOtpCleanup();
 });
 
 export default app;
