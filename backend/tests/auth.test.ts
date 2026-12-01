@@ -44,15 +44,37 @@ describe('auth schemas', () => {
       expect(result.success).toBe(false);
     });
 
-    it('принимает опциональную роль', () => {
+    it('принимает корректную роль сотрудника', () => {
       const result = registerSchema.safeParse({
-        email: 'test@example.com',
+        email: 'designer@example.com',
         password: 'password123',
-        firstName: 'Иван',
-        lastName: 'Петров',
-        role: 'ADMIN',
+        firstName: 'Елена',
+        lastName: 'Волкова',
+        role: 'DESIGNER',
       });
       expect(result.success).toBe(true);
+    });
+
+    it('отклоняет назначение OWNER через регистрацию', () => {
+      const result = registerSchema.safeParse({
+        email: 'owner2@example.com',
+        password: 'password123',
+        firstName: 'Второй',
+        lastName: 'Владелец',
+        role: 'OWNER',
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('отклоняет устаревшую роль ADMIN', () => {
+      const result = registerSchema.safeParse({
+        email: 'admin@example.com',
+        password: 'password123',
+        firstName: 'Администратор',
+        lastName: 'Системы',
+        role: 'ADMIN',
+      });
+      expect(result.success).toBe(false);
     });
   });
 
@@ -75,13 +97,18 @@ describe('auth schemas', () => {
   });
 
   describe('refreshTokenSchema', () => {
-    it('принимает токен', () => {
-      const result = refreshTokenSchema.safeParse({ refreshToken: 'some-token-uuid' });
+    it('принимает токен достаточной длины', () => {
+      const result = refreshTokenSchema.safeParse({ refreshToken: 'r'.repeat(43) });
       expect(result.success).toBe(true);
     });
 
-    it('отклоняет пустой токен', () => {
-      const result = refreshTokenSchema.safeParse({ refreshToken: '' });
+    it('отклоняет короткий токен', () => {
+      const result = refreshTokenSchema.safeParse({ refreshToken: 'short-token' });
+      expect(result.success).toBe(false);
+    });
+
+    it('отклоняет чрезмерно длинный токен', () => {
+      const result = refreshTokenSchema.safeParse({ refreshToken: 'r'.repeat(257) });
       expect(result.success).toBe(false);
     });
   });
