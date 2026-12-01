@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { taxService } from './service.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
-import { authMiddleware } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess } from '../../utils/response.js';
 import { createReceiptSchema, updateReceiptSchema } from './schemas.js';
@@ -23,11 +23,11 @@ router.get('/summary', validateQuery(summaryQuery), asyncHandler(async (req, res
   sendSuccess(res, await taxService.summary(q.from, q.to));
 }));
 
-router.post('/', validateBody(createReceiptSchema), asyncHandler(async (req, res) => {
+router.post('/', requireRole('OWNER', 'ACCOUNTANT'), validateBody(createReceiptSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await taxService.create(req.body), 201);
 }));
 
-router.patch('/:id', validateParams(idParam), validateBody(updateReceiptSchema), asyncHandler(async (req, res) => {
+router.patch('/:id', requireRole('OWNER', 'ACCOUNTANT'), validateParams(idParam), validateBody(updateReceiptSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await taxService.update(req.params.id, req.body));
 }));
 

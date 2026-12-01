@@ -34,6 +34,7 @@ import messagesRouter from './modules/messages/router.js';
 import calendarRouter from './modules/calendar/router.js';
 import consentsRouter from './modules/consents/router.js';
 import purchasesRouter from './modules/purchases/router.js';
+import filesRouter from './modules/files/router.js';
 
 const app = express();
 
@@ -116,6 +117,7 @@ app.use(`${v1}/messages`, messagesRouter);
 app.use(`${v1}/calendar`, calendarRouter);
 app.use(`${v1}/consents`, consentsRouter);
 app.use(`${v1}/purchases`, purchasesRouter);
+app.use(`${v1}/files`, filesRouter);
 
 // ── 404 ──
 app.use(notFoundHandler);

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { purchaseService } from './service.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
-import { authMiddleware } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess, sendPaginated } from '../../utils/response.js';
 import {
@@ -29,7 +29,7 @@ router.get('/:id', validateParams(idParam), asyncHandler(async (req, res) => {
   sendSuccess(res, await purchaseService.getById(req.params.id));
 }));
 
-router.post('/', validateBody(createPurchaseSchema), asyncHandler(async (req, res) => {
+router.post('/', requireRole('OWNER', 'MANAGER'), validateBody(createPurchaseSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await purchaseService.create(req.body), 201);
 }));
 
