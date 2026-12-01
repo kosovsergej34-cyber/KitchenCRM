@@ -35,7 +35,7 @@ function duration(value: string, name: string): string {
 }
 
 const jwtSecret = required('JWT_SECRET');
-if (jwtSecret.length < 32) {
+if (Buffer.byteLength(jwtSecret, 'utf8') < 32) {
   throw new Error('JWT_SECRET must be at least 32 characters long');
 }
 
