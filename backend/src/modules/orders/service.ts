@@ -94,7 +94,12 @@ export const orderService = {
     if (['ACCEPTANCE', 'CLOSING', 'WARRANTY'].includes(order.status)) {
       throw { status: 400, message: 'Нельзя отменить завершённый заказ' };
     }
-    return prisma.order.delete({ where: { id } });
+    // БЕЗ физического удаления — помечаем как отменённый
+    // Данные (платежи, документы, задания) сохраняются для истории
+    return prisma.order.update({
+      where: { id },
+      data: { status: 'CLOSING' }, // отменён = закрытие с пометкой
+    });
   },
 
   async listItems(orderId: string) {

@@ -37,6 +37,9 @@ import purchasesRouter from './modules/purchases/router.js';
 
 const app = express();
 
+// Trust proxy — корректный IP за Nginx (для rate limiter)
+app.set('trust proxy', 1);
+
 // ── Безопасность ──
 app.use(helmet({
   contentSecurityPolicy: {

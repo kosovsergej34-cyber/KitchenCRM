@@ -1,12 +1,17 @@
 import { PrismaClient } from '@prisma/client';
-import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import { PrismaPg } from '@prisma/adapter-pg';
 
-const dbUrl = process.env.DATABASE_URL || 'file:./prisma/dev.db';
+const connectionString = process.env.DATABASE_URL;
 
-// SQLite для локальной разработки
-// PostgreSQL для production — переключить schema.prisma на "postgresql"
-// и использовать @prisma/adapter-pg
-const adapter = new PrismaBetterSqlite3({ url: dbUrl });
+if (!connectionString) {
+  throw new Error('DATABASE_URL environment variable is required');
+}
+
+if (!connectionString.startsWith('postgresql://') && !connectionString.startsWith('postgres://')) {
+  throw new Error('DATABASE_URL must be a PostgreSQL connection string (postgresql://...)');
+}
+
+const adapter = new PrismaPg({ connectionString });
 
 const prisma = new PrismaClient({
   adapter,

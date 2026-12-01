@@ -46,24 +46,38 @@ export const financeService = {
     const updateData: Record<string, unknown> = {};
     if (data.status) updateData.status = data.status;
     if (data.paidAt) updateData.paidAt = new Date(data.paidAt);
-    const updated = await prisma.payment.update({ where: { id }, data: updateData });
-    // Если платёж завершён — пересчитываем paidAmount заказа
-    if (data.status === 'COMPLETED') {
-      await this.recalcPaidAmount(p.orderId);
-      // Проверка предоплаты 50% для запуска производства
-      const order = await prisma.order.findUnique({ where: { id: p.orderId } });
-      if (order && Number(order.totalAmount) > 0 && Number(order.paidAmount) >= Number(order.totalAmount) * 0.5) {
-        await prisma.order.update({ where: { id: p.orderId }, data: { status: 'CONTRACT' } });
+
+    // Транзакционная обработка: обновление платежа + пересчёт paidAmount + смена статуса заказа
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.payment.update({ where: { id }, data: updateData });
+
+      // Пересчёт paidAmount при любом изменении статуса (COMPLETED или FAILED)
+      if (data.status) {
+        const payments = await tx.payment.findMany({ where: { orderId: p.orderId, status: 'COMPLETED', type: { not: 'REFUND' } } });
+        const refunds = await tx.payment.findMany({ where: { orderId: p.orderId, status: 'COMPLETED', type: 'REFUND' } });
+        const paid = payments.reduce((s, pm) => s + Number(pm.amount), 0) - refunds.reduce((s, pm) => s + Number(pm.amount), 0);
+        await tx.order.update({ where: { id: p.orderId }, data: { paidAmount: Math.max(0, paid) } });
+
+        // Проверка предоплаты 50% для запуска производства
+        if (data.status === 'COMPLETED') {
+          const order = await tx.order.findUnique({ where: { id: p.orderId } });
+          if (order && Number(order.totalAmount) > 0 && paid >= Number(order.totalAmount) * 0.5) {
+            await tx.order.update({ where: { id: p.orderId }, data: { status: 'CONTRACT' } });
+          }
+        }
       }
-    }
-    return updated;
+
+      return updated;
+    });
   },
 
   async recalcPaidAmount(orderId: string) {
-    const payments = await prisma.payment.findMany({ where: { orderId, status: 'COMPLETED', type: { not: 'REFUND' } } });
-    const refunds = await prisma.payment.findMany({ where: { orderId, status: 'COMPLETED', type: 'REFUND' } });
-    const paid = payments.reduce((s, p) => s + Number(p.amount), 0) - refunds.reduce((s, p) => s + Number(p.amount), 0);
-    await prisma.order.update({ where: { id: orderId }, data: { paidAmount: Math.max(0, paid) } });
+    return prisma.$transaction(async (tx) => {
+      const payments = await tx.payment.findMany({ where: { orderId, status: 'COMPLETED', type: { not: 'REFUND' } } });
+      const refunds = await tx.payment.findMany({ where: { orderId, status: 'COMPLETED', type: 'REFUND' } });
+      const paid = payments.reduce((s, p) => s + Number(p.amount), 0) - refunds.reduce((s, p) => s + Number(p.amount), 0);
+      await tx.order.update({ where: { id: orderId }, data: { paidAmount: Math.max(0, paid) } });
+    });
   },
 
   // ── Счета ──

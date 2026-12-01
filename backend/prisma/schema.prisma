@@ -1,6 +1,5 @@
 // Prisma schema for Kitchen CRM
-// Целевая БД — PostgreSQL (production).
-// Для локального демо — SQLite через driver adapter (см. config/prisma.ts).
+// БД — PostgreSQL (production и разработка)
 
 generator client {
   provider = "prisma-client-js"

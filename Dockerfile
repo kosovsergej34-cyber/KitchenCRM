@@ -16,7 +16,8 @@ COPY --from=backend-build /app/prisma ./prisma
 COPY --from=backend-build /app/prisma.config.ts ./
 COPY --from=backend-build /app/package.json ./
 EXPOSE 4000
-CMD ["sh", "-c", "npx prisma db push && node dist/index.js"]
+# Миграции (безопасно, версионные) + запуск
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/index.js"]
 
 # Frontend build stage
 FROM node:22-alpine AS frontend-build
@@ -27,7 +28,7 @@ COPY frontend/ .
 RUN npm run build
 
 # Frontend production (nginx)
-FROM nginx:alpine AS frontend
+FROM nginx:1.27-alpine AS frontend
 COPY --from=frontend-build /app/dist /usr/share/nginx/html
 COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80

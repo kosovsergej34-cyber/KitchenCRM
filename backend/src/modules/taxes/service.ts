@@ -56,7 +56,7 @@ export const taxService = {
       total: receipts.length,
       totalAmount,
       byStatus,
-      formed: byStatus['FORMED'] || 0 + byStatus['SENT_TO_CLIENT'] || 0,
+      formed: (byStatus['FORMED'] || 0) + (byStatus['SENT_TO_CLIENT'] || 0),
       notFormed: byStatus['NOT_FORMED'] || 0,
     };
   },
