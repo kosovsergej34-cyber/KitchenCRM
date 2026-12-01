@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { bazisService } from './service.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
-import { authMiddleware } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess } from '../../utils/response.js';
 
@@ -54,7 +54,7 @@ router.get('/:id/unmapped', validateParams(idParam), asyncHandler(async (req, re
   sendSuccess(res, await bazisService.getUnmappedMaterials(req.params.id));
 }));
 
-router.post('/import', validateBody(importSchema), asyncHandler(async (req, res) => {
+router.post('/import', requireRole('OWNER', 'MANAGER', 'DESIGNER'), validateBody(importSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await bazisService.import(req.body), 201);
 }));
 
@@ -63,7 +63,7 @@ router.get('/mappings', asyncHandler(async (_req, res) => {
   sendSuccess(res, await bazisService.listMappings());
 }));
 
-router.post('/mappings', validateBody(mappingSchema), asyncHandler(async (req, res) => {
+router.post('/mappings', requireRole('OWNER', 'MANAGER', 'DESIGNER'), validateBody(mappingSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await bazisService.createMapping(req.body), 201);
 }));
 

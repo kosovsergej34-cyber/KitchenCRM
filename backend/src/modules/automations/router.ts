@@ -41,7 +41,7 @@ router.get('/executions', validateQuery(listQuery), asyncHandler(async (req, res
 }));
 
 // ── Trigger (внутренний API) ──
-router.post('/trigger', validateBody(z.object({
+router.post('/trigger', requireRole('OWNER', 'MANAGER'), validateBody(z.object({
   event: z.string(),
   orderId: z.string().uuid().optional(),
   entityId: z.string().optional(),
@@ -51,7 +51,7 @@ router.post('/trigger', validateBody(z.object({
 }));
 
 // ── Подтверждение ──
-router.post('/executions/:id/confirm', validateParams(idParam), validateBody(confirmExecutionSchema), asyncHandler(async (req, res) => {
+router.post('/executions/:id/confirm', requireRole('OWNER', 'MANAGER'), validateParams(idParam), validateBody(confirmExecutionSchema), asyncHandler(async (req, res) => {
   const userId = req.user!.userId;
   sendSuccess(res, await automationService.confirmExecution(req.params.id, userId, req.body.confirmed));
 }));

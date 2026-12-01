@@ -144,9 +144,9 @@ export const automationService = {
     switch (actionType) {
       case 'CREATE_CLIENT':
         // Создаём клиента на основе данных заявки
-        if (entityId) {
-          // entityId содержит телефон клиента
-          const phone = entityId;
+        // entityId должен содержать телефон клиента (минимум 10 цифр)
+        if (entityId && entityId.replace(/\D/g, '').length >= 10) {
+          const phone = entityId.replace(/\D/g, '').replace(/^8/, '7');
           const existing = await prisma.client.findUnique({ where: { phone } });
           if (!existing) {
             await prisma.client.create({

@@ -12,11 +12,12 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=backend-build /app/node_modules ./node_modules
 COPY --from=backend-build /app/dist ./dist
+COPY --from=backend-build /app/src ./src
 COPY --from=backend-build /app/prisma ./prisma
 COPY --from=backend-build /app/prisma.config.ts ./
 COPY --from=backend-build /app/package.json ./
 EXPOSE 4000
-# Миграции (безопасно, версионные) + запуск
+# Миграции (безопасные, версионные) + запуск
 CMD ["sh", "-c", "npx prisma migrate deploy && node dist/index.js"]
 
 # Frontend build stage

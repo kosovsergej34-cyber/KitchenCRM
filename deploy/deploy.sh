@@ -1,32 +1,35 @@
 #!/bin/bash
-# Скрипт развёртывания Kitchen CRM на Beget VPS
+# Развёртывание Kitchen CRM на Beget VPS
 # Использование: ./deploy/deploy.sh
 
-set -e
+set -eo pipefail
 
 COMPOSE_FILE="deploy/beget-docker-compose.yml"
 
-echo "🚀 Развертывание Kitchen CRM..."
-
-# Проверка .env
-if [ ! -f .env ]; then
-  echo "❌ Файл .env не найден. Создайте его по образцу .env.example"
+# Загрузка .env
+if [ -f .env ]; then
+  export $(grep -v '^#' .env | xargs)
+else
+  echo "❌ Файл .env не найден. Создайте его по образцу backend/.env.example"
   exit 1
 fi
 
 # Проверка обязательных переменных
 for var in DB_PASSWORD JWT_SECRET S3_ACCESS_KEY S3_SECRET_KEY; do
-  if [ -z "${!var}" ] || [ "${!var}" = "GENERATE_RANDOM_64_CHAR_STRING_HERE" ]; then
+  val=$(eval echo "\$$var")
+  if [ -z "$val" ] || [ "$val" = "GENERATE_RANDOM_64_CHAR_STRING_HERE" ]; then
     echo "❌ $var должна быть установлена в .env"
     exit 1
   fi
 done
 
-echo "📦 Сборка и запуск контейнеров..."
+echo "🚀 Развертывание Kitchen CRM..."
+
+# Сборка и запуск
 docker-compose -f $COMPOSE_FILE up --build -d
 
-echo "⏳ Ожидание запуска PostgreSQL..."
-until docker-compose -f $COMPOSE_FILE exec -T db pg_isready -U ${DB_USER:-kitchen}; do
+echo "⏳ Ожидание PostgreSQL..."
+until docker-compose -f $COMPOSE_FILE exec -T db pg_isready -U ${DB_USER:-kitchen} 2>/dev/null; do
   sleep 2
 done
 
