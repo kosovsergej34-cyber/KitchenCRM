@@ -118,14 +118,14 @@ export const orderService = {
   async cancel(id: string, actorId?: string) {
     const order = await prisma.order.findUnique({ where: { id } });
     if (!order) throw { status: 404, message: 'Заказ не найден' };
-    if (['ACCEPTANCE', 'CLOSING', 'WARRANTY'].includes(order.status)) {
-      throw { status: 400, message: 'Нельзя отменить завершённый заказ' };
+    if (['ACCEPTANCE', 'CLOSING', 'WARRANTY', 'CANCELLED'].includes(order.status)) {
+      throw { status: 400, message: 'Нельзя отменить завершённый или уже отменённый заказ' };
     }
-    // БЕЗ физического удаления. Отмена идёт через state machine
-    // (этапы синхронизируются) и фиксируется в аудите с исходным
-    // статусом — финансовые отчёты могут отличать отмену от закрытия.
+    // БЕЗ физического удаления. Отдельный терминальный статус CANCELLED:
+    // отмена не маскируется под успешное закрытие (CLOSING) и видна
+    // в финансовой сводке отдельной строкой (возврат/удержание).
     return prisma.$transaction(async (tx) => {
-      const updated = await transitionOrder(tx, id, 'CLOSING', { skipPreconditions: true });
+      const updated = await tx.order.update({ where: { id }, data: { status: 'CANCELLED' } });
       await tx.auditLog.create({
         data: {
           action: 'STATUS_CHANGE',
@@ -133,9 +133,9 @@ export const orderService = {
           entityId: id,
           orderId: id,
           userId: actorId || null,
-          description: `Заказ ${order.number} ОТМЕНЁН (оплачено ${order.paidAmount} из ${order.totalAmount})`,
+          description: `Заказ ${order.number} ОТМЕНЁН (оплачено ${order.paidAmount} из ${order.totalAmount} — возврат/удержание решается отдельно)`,
           oldValue: order.status,
-          newValue: 'CLOSING',
+          newValue: 'CANCELLED',
         },
       });
       return updated;

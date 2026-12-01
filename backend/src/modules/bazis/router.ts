@@ -69,4 +69,22 @@ router.post('/import', requireRole('OWNER', 'MANAGER', 'DESIGNER'), validateBody
   sendSuccess(res, await bazisService.import(req.body), 201);
 }));
 
+// POST /api/v1/bazis/upload — приём ФАЙЛОВ от BAZIS Bridge:
+//   manifestBase64 — JSON-манифест экспорта (обязателен)
+//   sourceFileBase64 — исходный .b3d для архивирования (опционален)
+// .b3d — проприетарный бинарный формат; backend его НЕ парсит
+// (см. 01_SPECIFICATION/TZ-07_BAZIS: чтение .b3d — задача локального
+// Bridge на ПК дизайнера), но архивирует исходник рядом с манифестом.
+const uploadSchema = z.object({
+  orderId: z.string().uuid(),
+  designId: z.string().uuid().optional(),
+  manifestBase64: z.string().min(1),
+  sourceFileBase64: z.string().optional(),
+  sourceFileName: z.string().optional(),
+});
+
+router.post('/upload', requireRole('OWNER', 'MANAGER', 'DESIGNER'), validateBody(uploadSchema), asyncHandler(async (req, res) => {
+  sendSuccess(res, await bazisService.importFromFiles(req.body, req.user!.userId), 201);
+}));
+
 export default router;

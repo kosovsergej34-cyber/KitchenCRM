@@ -89,7 +89,32 @@ async function main() {
   const order2 = await prisma.order.create({
     data: { number: 'KC-2026-0002', clientId: client2.id, status: 'CALC_APPROVED', totalAmount: 520000, paidAmount: 260000 },
   });
-  logger.info(`Заказы созданы: 2`);
+  // Этапы заказов (20 на каждый) — согласованы со статусом,
+  // как при создании через API
+  const FLOW = [
+    'NEW_REQUEST', 'FIRST_CONTACT', 'QUALIFICATION', 'PRELIMINARY_CALC',
+    'MEASUREMENT_SCHEDULED', 'MEASUREMENT_DONE', 'DESIGNING', 'DESIGN_REVIEW',
+    'CALC_APPROVED', 'CONTRACT', 'PREPAYMENT', 'PRODUCTION_PREP',
+    'PRODUCTION_ACCEPTED', 'MANUFACTURING', 'READY', 'DELIVERY',
+    'INSTALLATION', 'ACCEPTANCE', 'CLOSING', 'WARRANTY',
+  ];
+  for (const ord of [order1, order2]) {
+    const curIdx = FLOW.indexOf(ord.status);
+    const existingStages = await prisma.orderStage.count({ where: { orderId: ord.id } });
+    if (existingStages === 0) {
+      await prisma.orderStage.createMany({
+        data: FLOW.map((status, idx) => ({
+          orderId: ord.id,
+          status: status as any,
+          statusOrder: idx + 1,
+          isCompleted: idx < curIdx,
+          actualStart: idx <= curIdx ? new Date() : null,
+          actualEnd: idx < curIdx ? new Date() : null,
+        })),
+      });
+    }
+  }
+  logger.info(`Заказы созданы: 2 (по 20 этапов)`);
 
   // ── Позиция в заказе 1 ──
   await prisma.orderItem.create({

@@ -48,7 +48,8 @@ export type OrderStatus =
   | 'MEASUREMENT_SCHEDULED' | 'MEASUREMENT_DONE' | 'DESIGNING' | 'DESIGN_REVIEW'
   | 'CALC_APPROVED' | 'CONTRACT' | 'PREPAYMENT' | 'PRODUCTION_PREP'
   | 'PRODUCTION_ACCEPTED' | 'MANUFACTURING' | 'READY' | 'DELIVERY'
-  | 'INSTALLATION' | 'ACCEPTANCE' | 'CLOSING' | 'WARRANTY';
+  | 'INSTALLATION' | 'ACCEPTANCE' | 'CLOSING' | 'WARRANTY'
+  | 'CANCELLED';
 
 export interface OrderItem {
   id: string;
@@ -115,6 +116,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   ACCEPTANCE: 'Приёмка',
   CLOSING: 'Закрытие',
   WARRANTY: 'Гарантия',
+  CANCELLED: 'Отменён',
 };
 
 export const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
@@ -138,6 +140,7 @@ export const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
   ACCEPTANCE: 'volcano',
   CLOSING: 'volcano',
   WARRANTY: 'purple',
+  CANCELLED: 'red',
 };
 
 // Полный список статусов по порядку (для timeline)

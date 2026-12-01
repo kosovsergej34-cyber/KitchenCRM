@@ -116,14 +116,20 @@ export const financeService = {
     const payWhere = { status: 'COMPLETED' as const, ...(Object.keys(dateFilter).length ? { paidAt: dateFilter } : {}) };
     const orderWhere = { ...(Object.keys(dateFilter).length ? { createdAt: dateFilter } : {}) };
 
-    const [receipts, refunds, paymentsCount, orders, pendingOrders] = await Promise.all([
+    const [receipts, refunds, paymentsCount, orders, pendingOrders, cancelledOrders] = await Promise.all([
       prisma.payment.aggregate({ _sum: { amount: true }, where: { ...payWhere, type: { not: 'REFUND' } } }),
       prisma.payment.aggregate({ _sum: { amount: true }, where: { ...payWhere, type: 'REFUND' } }),
       prisma.payment.count({ where: payWhere }),
       prisma.order.aggregate({ _sum: { totalAmount: true }, _count: true, where: orderWhere }),
       prisma.order.findMany({
-        where: { status: { notIn: ['CLOSING', 'ACCEPTANCE', 'WARRANTY'] } },
+        where: { status: { notIn: ['CLOSING', 'ACCEPTANCE', 'WARRANTY', 'CANCELLED'] } },
         select: { totalAmount: true, paidAmount: true },
+      }),
+      // Отменённые заказы с ненулевой оплатой: предмет возврата или удержания,
+      // отдельная строка — не растворяются ни в дебиторке, ни в закрытых
+      prisma.order.findMany({
+        where: { status: 'CANCELLED' },
+        select: { paidAmount: true },
       }),
     ]);
     const debtors = pendingOrders.reduce(
@@ -132,10 +138,14 @@ export const financeService = {
     );
     const totalReceipts = Number(receipts._sum?.amount || 0);
     const totalRefunds = Number(refunds._sum?.amount || 0);
+    const cancelledHeld = cancelledOrders.reduce((sum, o) => sum + Number(o.paidAmount), 0);
     return {
       // Поступления, возвраты и net-итог — раздельно
       totalReceipts,
       totalRefunds,
+      // Отменённые: количество и оплаченные по ним суммы (возврат/удержание)
+      cancelledCount: cancelledOrders.length,
+      cancelledHeldAmount: Math.round(cancelledHeld * 100) / 100,
       totalPayments: Math.round((totalReceipts - totalRefunds) * 100) / 100,
       paymentsCount,
       totalOrdersAmount: orders._sum?.totalAmount || 0,

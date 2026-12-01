@@ -1,4 +1,6 @@
 import prisma from '../../config/prisma.js';
+import { logger } from '../../config/logger.js';
+import { dispatchMessage, isDispatchableChannel } from '../../services/messagingService.js';
 
 export const messageService = {
   async list(query: { page: number; pageSize: number; channel?: string; clientId?: string; orderId?: string; direction?: string }) {
@@ -28,7 +30,7 @@ export const messageService = {
     body: string; attachments?: string; clientId?: string; orderId?: string;
     deliveryStatus: string; externalId?: string;
   }) {
-    return prisma.messageLog.create({
+    const message = await prisma.messageLog.create({
       data: {
         channel: data.channel as any,
         direction: data.direction as any,
@@ -38,10 +40,39 @@ export const messageService = {
         attachments: data.attachments || null,
         clientId: data.clientId || null,
         orderId: data.orderId || null,
-        deliveryStatus: data.deliveryStatus as any,
+        // Для исходящих отправляемых каналов стартуем с PENDING:
+        // SENT выставляется только после подтверждения провайдера
+        deliveryStatus: (data.direction === 'OUTGOING' && isDispatchableChannel(data.channel)
+          ? 'PENDING'
+          : data.deliveryStatus) as any,
         externalId: data.externalId || null,
       },
     });
+
+    // Реальная отправка исходящих через канальный адаптер
+    if (data.direction === 'OUTGOING' && isDispatchableChannel(data.channel)) {
+      const result = await dispatchMessage({
+        channel: data.channel,
+        recipient: data.recipient,
+        body: data.body,
+      });
+      return prisma.messageLog.update({
+        where: { id: message.id },
+        data: {
+          deliveryStatus: result.accepted ? 'SENT' : 'FAILED',
+          externalId: result.externalId || message.externalId,
+          // Ошибку доставки сохраняем в attachments-поле журнала? Нет —
+          // дополняем body недопустимо; логируем в приложении.
+        },
+      }).then((updated) => {
+        if (!result.accepted) {
+          logger.warn(`Сообщение ${message.id} (${data.channel} -> ${data.recipient}) не отправлено: ${result.error}`);
+        }
+        return updated;
+      });
+    }
+
+    return message;
   },
 
   async updateStatus(id: string, status: string) {

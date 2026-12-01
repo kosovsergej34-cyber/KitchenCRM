@@ -29,6 +29,8 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
   ACCEPTANCE: 'Приёмка',
   CLOSING: 'Закрытие',
   WARRANTY: 'Гарантия',
+  // Вне последовательности этапов: терминальный статус отмены
+  CANCELLED: 'Отменён',
 };
 
 // Контрольные условия перехода между статусами

@@ -1,3 +1,10 @@
+-- ЯВНАЯ ТРАНЗАКЦИЯ: Prisma Migrate не оборачивает SQL-миграции PostgreSQL
+-- в транзакцию автоматически. BEGIN/COMMIT гарантируют атомарность:
+-- при любой ошибке (включая предпроверки) схема не меняется вовсе.
+-- Все ALTER TYPE ADD VALUE здесь допустимы в транзакции (PostgreSQL 12+),
+-- т.к. новые значения не используются в этом же файле.
+BEGIN;
+
 -- Security & integrity hardening
 --
 -- ИДЕМПОТЕНТНОСТЬ: каждая операция безопасна при повторном запуске
@@ -107,3 +114,5 @@ DO $$ BEGIN
     FOREIGN KEY ("uploadedById") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
+
+COMMIT;

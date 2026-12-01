@@ -73,7 +73,14 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
-app.use(express.json({ limit: '10mb' }));
+// Лимиты тела согласованы с файловым модулем: base64(25МБ) ≈ 34МБ JSON.
+// Увеличенный лимит ТОЛЬКО для загрузки файлов; остальной API — 10МБ.
+const jsonDefault = express.json({ limit: '10mb' });
+const jsonUpload = express.json({ limit: '36mb' });
+const UPLOAD_PATHS = new Set(['/api/v1/files/upload', '/api/v1/bazis/upload']);
+app.use((req, res, next) => {
+  (UPLOAD_PATHS.has(req.path) ? jsonUpload : jsonDefault)(req, res, next);
+});
 app.use(express.urlencoded({ extended: true }));
 
 if (config.isDev) {

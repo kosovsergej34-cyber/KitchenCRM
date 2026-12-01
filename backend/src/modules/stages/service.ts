@@ -48,9 +48,14 @@ export const stageService = {
     if (data.actualEnd !== undefined) updateData.actualEnd = data.actualEnd ? new Date(data.actualEnd) : null;
     if (data.responsibleId !== undefined) updateData.responsibleId = data.responsibleId;
     if (data.notes !== undefined) updateData.notes = data.notes;
+    // Ручная установка isCompleted ЗАПРЕЩЕНА: завершение этапа идёт
+    // только через completeStage() -> state machine (предусловия,
+    // синхронный статус заказа). Иначе карточка и этапы разойдутся.
     if (data.isCompleted !== undefined) {
-      updateData.isCompleted = data.isCompleted;
-      if (data.isCompleted && !data.actualEnd) updateData.actualEnd = new Date();
+      throw {
+        status: 422,
+        message: 'Завершение этапа — через POST /stages/:orderId/complete (state machine). Прямое isCompleted запрещено.',
+      };
     }
     return prisma.orderStage.update({ where: { id }, data: updateData });
   },

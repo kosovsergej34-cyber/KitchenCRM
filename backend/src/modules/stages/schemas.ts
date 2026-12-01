@@ -1,14 +1,15 @@
 import { z } from 'zod';
 import { ORDER_STATUS_FLOW } from '../../utils/order-status.js';
 
-export const updateStageSchema = z.object({
+// strict: неизвестные поля (в т.ч. isCompleted) -> 400, а не тихий отброс.
+// Завершение этапа — только POST /stages/:orderId/complete (state machine).
+export const updateStageSchema = z.strictObject({
   plannedStart: z.string().datetime().optional(),
   plannedEnd: z.string().datetime().optional(),
   actualStart: z.string().datetime().optional(),
   actualEnd: z.string().datetime().optional(),
   responsibleId: z.string().uuid().optional().nullable(),
   notes: z.string().optional(),
-  isCompleted: z.boolean().optional(),
 });
 
 export const initStagesSchema = z.object({

@@ -120,6 +120,14 @@ export async function transitionOrder(db: Db, orderId: string, nextStatus: strin
   const order = await db.order.findUnique({ where: { id: orderId } });
   if (!order) throw { status: 404, message: 'Заказ не найден' };
 
+  // CANCELLED — терминальный статус вне flow.
+  if (nextStatus === 'CANCELLED') {
+    throw { status: 422, message: 'Отмена заказа выполняется через DELETE /orders/:id, а не сменой статуса' };
+  }
+  if (order.status === 'CANCELLED' && !options.allowBackward) {
+    throw { status: 422, message: 'Заказ отменён. Восстановление — только ручной коррекцией владельца (OWNER).' };
+  }
+
   const fromIdx = statusIndex(order.status);
   const toIdx = statusIndex(nextStatus);
   if (toIdx < 0) throw { status: 400, message: `Неизвестный статус: ${nextStatus}` };

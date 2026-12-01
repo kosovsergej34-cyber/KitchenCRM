@@ -13,7 +13,7 @@ const fmtMoney = (v: number | string) =>
 const STATUS_LABELS: Record<string, string> = {
   CREATED: 'Создан', MEASURED: 'Замер', DESIGNED: 'Проект', CALCULATED: 'Расчёт',
   CONTRACTED: 'Договор', PRODUCTION: 'Производство', DELIVERY: 'Доставка',
-  INSTALLATION: 'Монтаж', COMPLETED: 'Завершён', WARRANTY: 'Гарантия', CLOSED: 'Закрыт',
+  INSTALLATION: 'Монтаж', COMPLETED: 'Завершён', WARRANTY: 'Гарантия', CLOSED: 'Закрыт', CANCELLED: 'Отменён',
 };
 
 export default function Analytics() {

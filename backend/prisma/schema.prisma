@@ -158,6 +158,7 @@ enum OrderStatus {
   ACCEPTANCE
   CLOSING
   WARRANTY
+  CANCELLED
 }
 
 model Order {
