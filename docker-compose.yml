@@ -58,6 +58,10 @@ services:
       SMSC_PASSWORD: ${SMSC_PASSWORD:-}
       # Доверие X-Forwarded-For (1 — за nginx; 0 — если API доступен напрямую)
       TRUST_PROXY: ${TRUST_PROXY:-1}
+      # Первичный владелец: для createOwner.js и seed (иначе seed
+      # сгенерирует СЛУЧАЙНЫЙ пароль и вход не удастся)
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
     ports:
       # Только loopback: прямой доступ к API извне ломает rate limit (подмена X-Forwarded-For)
       - "127.0.0.1:4000:4000"
