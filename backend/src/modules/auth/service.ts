@@ -1,19 +1,68 @@
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
+import jwt, { type SignOptions } from 'jsonwebtoken';
 import crypto from 'crypto';
 import prisma from '../../config/prisma.js';
 import config from '../../config/env.js';
 import type { UserPayload } from '../../middleware/types.js';
 
+type AssignableRole = Exclude<UserPayload['role'], 'OWNER'>;
+
+const DURATION_FACTORS: Record<string, number> = {
+  s: 1_000,
+  m: 60_000,
+  h: 3_600_000,
+  d: 86_400_000,
+};
+
 function signAccessToken(payload: UserPayload): string {
-  return jwt.sign(payload, config.jwt.secret, { expiresIn: config.jwt.accessExpires as any });
+  return jwt.sign(payload, config.jwt.secret, {
+    expiresIn: config.jwt.accessExpires as SignOptions['expiresIn'],
+    algorithm: 'HS256',
+  });
 }
 
-function signRefreshToken(payload: UserPayload): { token: string; expiresAt: Date } {
-  const token = crypto.randomUUID();
-  const expiresAt = new Date();
-  expiresAt.setDate(expiresAt.getDate() + 7);
+function hashRefreshToken(token: string): string {
+  return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+}
+
+function parseDurationToMs(duration: string): number {
+  const match = /^([1-9]\d*)([smhd])$/.exec(duration);
+  if (!match) {
+    throw new Error('JWT_REFRESH_EXPIRES must be a positive duration such as "7d"');
+  }
+
+  const amount = Number(match[1]);
+  const milliseconds = amount * DURATION_FACTORS[match[2]];
+
+  if (!Number.isSafeInteger(milliseconds) || milliseconds <= 0) {
+    throw new Error('JWT_REFRESH_EXPIRES is outside the supported range');
+  }
+
+  return milliseconds;
+}
+
+function signRefreshToken(): { token: string; expiresAt: Date } {
+  // 256 бит криптографической случайности; в БД сохраняется только SHA-256.
+  const token = crypto.randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + parseDurationToMs(config.jwt.refreshExpires));
+
+  if (!Number.isFinite(expiresAt.getTime())) {
+    throw new Error('JWT_REFRESH_EXPIRES produces an invalid expiration date');
+  }
+
   return { token, expiresAt };
+}
+
+function toUserPayload(user: {
+  id: string;
+  email: string;
+  role: string;
+}): UserPayload {
+  return {
+    userId: user.id,
+    email: user.email,
+    role: user.role as UserPayload['role'],
+  };
 }
 
 export const authService = {
@@ -23,13 +72,15 @@ export const authService = {
     firstName: string;
     lastName: string;
     phone?: string;
-    role?: string;
+    // OWNER нельзя назначить через регистрацию. Роут дополнительно закрыт requireRole('OWNER').
+    role?: AssignableRole;
   }) {
     const existing = await prisma.user.findUnique({ where: { email: data.email } });
     if (existing) {
       throw { status: 409, message: 'Пользователь с таким email уже существует' };
     }
-    const passwordHash = await bcrypt.hash(data.password, 10);
+
+    const passwordHash = await bcrypt.hash(data.password, 12);
     const user = await prisma.user.create({
       data: {
         email: data.email,
@@ -37,9 +88,10 @@ export const authService = {
         firstName: data.firstName,
         lastName: data.lastName,
         phone: data.phone,
-        role: (data.role as any) || 'MANAGER',
+        role: data.role ?? 'MANAGER',
       },
     });
+
     return this.issueTokens(user);
   },
 
@@ -48,38 +100,109 @@ export const authService = {
     if (!user || !user.isActive) {
       throw { status: 401, message: 'Неверный email или пароль' };
     }
+
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       throw { status: 401, message: 'Неверный email или пароль' };
     }
+
     return this.issueTokens(user);
   },
 
   async refresh(refreshToken: string) {
-    const stored = await prisma.refreshToken.findUnique({
-      where: { token: refreshToken },
-      include: { user: true },
-    });
-    if (!stored || stored.expiresAt < new Date() || !stored.user.isActive) {
+    if (typeof refreshToken !== 'string' || refreshToken.length < 32 || refreshToken.length > 256) {
       throw { status: 401, message: 'Недействительный refresh-токен' };
     }
-    // Ротация: удаляем старый, выдаём новый
-    await prisma.refreshToken.delete({ where: { id: stored.id } });
-    return this.issueTokens(stored.user);
+
+    const tokenHash = hashRefreshToken(refreshToken);
+    const now = new Date();
+
+    // При двух одновременных запросах только один сможет погасить старый токен.
+    // Если создание нового токена завершится ошибкой, транзакция откатит удаление старого.
+    const rotated = await prisma.$transaction(async (tx) => {
+      const stored = await tx.refreshToken.findUnique({
+        where: { token: tokenHash },
+        select: {
+          id: true,
+          userId: true,
+          expiresAt: true,
+        },
+      });
+
+      if (!stored) {
+        return null;
+      }
+
+      const consumed = await tx.refreshToken.deleteMany({
+        where: {
+          id: stored.id,
+          token: tokenHash,
+        },
+      });
+
+      if (consumed.count !== 1 || stored.expiresAt <= now) {
+        return null;
+      }
+
+      // Берём актуальную роль и состояние пользователя внутри той же транзакции.
+      const user = await tx.user.findUnique({
+        where: { id: stored.userId },
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          isActive: true,
+        },
+      });
+
+      if (!user || !user.isActive) {
+        return null;
+      }
+
+      const payload = toUserPayload(user);
+      const accessToken = signAccessToken(payload);
+      const nextRefresh = signRefreshToken();
+
+      await tx.refreshToken.create({
+        data: {
+          token: hashRefreshToken(nextRefresh.token),
+          userId: user.id,
+          expiresAt: nextRefresh.expiresAt,
+        },
+      });
+
+      return {
+        accessToken,
+        refreshToken: nextRefresh.token,
+        user: payload,
+      };
+    });
+
+    if (!rotated) {
+      throw { status: 401, message: 'Недействительный refresh-токен' };
+    }
+
+    return rotated;
   },
 
   async issueTokens(user: { id: string; email: string; role: string }) {
-    const payload: UserPayload = {
-      userId: user.id,
-      email: user.email,
-      role: user.role as any,
-    };
+    const payload = toUserPayload(user);
     const accessToken = signAccessToken(payload);
-    const { token: refreshToken, expiresAt } = signRefreshToken(payload);
+    const refresh = signRefreshToken();
+
     await prisma.refreshToken.create({
-      data: { token: refreshToken, userId: user.id, expiresAt },
+      data: {
+        token: hashRefreshToken(refresh.token),
+        userId: user.id,
+        expiresAt: refresh.expiresAt,
+      },
     });
-    return { accessToken, refreshToken, user: payload };
+
+    return {
+      accessToken,
+      refreshToken: refresh.token,
+      user: payload,
+    };
   },
 
   async getProfile(userId: string) {
@@ -95,7 +218,11 @@ export const authService = {
         createdAt: true,
       },
     });
-    if (!user) throw { status: 404, message: 'Пользователь не найден' };
+
+    if (!user) {
+      throw { status: 404, message: 'Пользователь не найден' };
+    }
+
     return user;
   },
 };

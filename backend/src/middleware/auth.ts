@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
+import jwt, { type JwtPayload } from 'jsonwebtoken';
+import prisma from '../config/prisma.js';
 import config from '../config/env.js';
 import type { UserPayload } from './types.js';
 
@@ -9,30 +10,81 @@ declare module 'express-serve-static-core' {
   }
 }
 
-export function authMiddleware(req: Request, _res: Response, next: NextFunction) {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) {
-    return next({ status: 401, message: 'Не авторизован: отсутствует токен' });
-  }
-  const token = header.slice(7);
-  try {
-    const payload = jwt.verify(token, config.jwt.secret) as UserPayload;
-    req.user = payload;
-    next();
-  } catch {
-    return next({ status: 401, message: 'Недействительный или истёкший токен' });
-  }
+function unauthorized(message = 'Недействительный или истёкший токен') {
+  return { status: 401, message };
 }
 
-/** Только для указанных ролей */
+export function authMiddleware(req: Request, _res: Response, next: NextFunction): void {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) {
+    next(unauthorized('Не авторизован: отсутствует токен'));
+    return;
+  }
+
+  const token = header.slice(7).trim();
+  if (!token) {
+    next(unauthorized());
+    return;
+  }
+
+  let decoded: string | JwtPayload;
+  try {
+    decoded = jwt.verify(token, config.jwt.secret, {
+      algorithms: ['HS256'],
+    });
+  } catch {
+    next(unauthorized());
+    return;
+  }
+
+  if (typeof decoded === 'string' || typeof decoded.userId !== 'string' || !decoded.userId) {
+    next(unauthorized());
+    return;
+  }
+
+  // Не доверяем роли, записанной в JWT: проверяем актуального пользователя в БД.
+  // Это отзывает доступ после блокировки или смены роли сотрудника.
+  void prisma.user.findUnique({
+    where: { id: decoded.userId },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      isActive: true,
+    },
+  }).then((user) => {
+    if (!user || !user.isActive) {
+      next(unauthorized('Пользователь не найден или доступ отключён'));
+      return;
+    }
+
+    req.user = {
+      userId: user.id,
+      email: user.email,
+      role: user.role as UserPayload['role'],
+    };
+
+    next();
+  }).catch((error: unknown) => {
+    next(error);
+  });
+}
+
+/** Доступ только перечисленным ролям. Иерархическое наследование не применяется. */
 export function requireRole(...roles: string[]) {
-  return (req: Request, _res: Response, next: NextFunction) => {
+  const allowedRoles = new Set(roles);
+
+  return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {
-      return next({ status: 401, message: 'Не авторизован' });
+      next({ status: 401, message: 'Не авторизован' });
+      return;
     }
-    if (!roles.includes(req.user.role)) {
-      return next({ status: 403, message: 'Недостаточно прав для этого действия' });
+
+    if (!allowedRoles.has(req.user.role)) {
+      next({ status: 403, message: 'Недостаточно прав для этого действия' });
+      return;
     }
+
     next();
   };
 }
