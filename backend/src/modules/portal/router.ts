@@ -1,0 +1,81 @@
+import { Router, type Request, type Response, type NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+import config from '../../config/env.js';
+import { portalService } from './service.js';
+import { validateBody, validateParams } from '../../middleware/validate.js';
+import { asyncHandler } from '../../middleware/error.js';
+import { sendSuccess } from '../../utils/response.js';
+import { requestCodeSchema, verifyCodeSchema, reviewDesignSchema } from './schemas.js';
+import { z } from 'zod';
+
+const router = Router();
+const idParam = z.object({ id: z.string().uuid() });
+
+// portal-аутентификация клиента (отдельная от staff)
+function portalAuth(req: Request, _res: Response, next: NextFunction) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) {
+    return next({ status: 401, message: 'Не авторизован' });
+  }
+  try {
+    const payload = jwt.verify(header.slice(7), config.jwt.secret) as { clientId: string; role: string };
+    if (payload.role !== 'CLIENT') return next({ status: 403, message: 'Требуется вход клиента' });
+    req.clientId = payload.clientId;
+    next();
+  } catch {
+    next({ status: 401, message: 'Недействительный токен' });
+  }
+}
+
+declare module 'express-serve-static-core' {
+  interface Request {
+    clientId?: string;
+  }
+}
+
+// POST /api/portal/auth/request-code
+router.post('/auth/request-code', validateBody(requestCodeSchema), asyncHandler(async (req, res) => {
+  const result = await portalService.requestCode(req.body.phone);
+  sendSuccess(res, result);
+}));
+
+// POST /api/portal/auth/verify
+router.post('/auth/verify', validateBody(verifyCodeSchema), asyncHandler(async (req, res) => {
+  const result = await portalService.verifyCode(req.body.phone, req.body.code);
+  sendSuccess(res, result);
+}));
+
+// Защищённые маршруты
+router.use(portalAuth);
+
+// GET /api/portal/orders
+router.get('/orders', asyncHandler(async (req, res) => {
+  sendSuccess(res, await portalService.listOrders(req.clientId!));
+}));
+
+// GET /api/portal/orders/:id
+router.get('/orders/:id', validateParams(idParam), asyncHandler(async (req, res) => {
+  sendSuccess(res, await portalService.getOrder(req.clientId!, req.params.id));
+}));
+
+// GET /api/portal/orders/:id/designs
+router.get('/orders/:id/designs', validateParams(idParam), asyncHandler(async (req, res) => {
+  sendSuccess(res, await portalService.getDesigns(req.clientId!, req.params.id));
+}));
+
+// POST /api/portal/designs/:id/review
+router.post('/designs/:id/review', validateParams(idParam), validateBody(reviewDesignSchema), asyncHandler(async (req, res) => {
+  sendSuccess(res, await portalService.reviewDesign(req.clientId!, req.params.id, req.body.action));
+}));
+
+// GET /api/portal/orders/:id/documents
+router.get('/orders/:id/documents', validateParams(idParam), asyncHandler(async (req, res) => {
+  sendSuccess(res, await portalService.getDocuments(req.clientId!, req.params.id));
+}));
+
+// GET /api/portal/orders/:id/payments
+router.get('/orders/:id/payments', validateParams(idParam), asyncHandler(async (req, res) => {
+  sendSuccess(res, await portalService.getPayments(req.clientId!, req.params.id));
+}));
+
+export default router;

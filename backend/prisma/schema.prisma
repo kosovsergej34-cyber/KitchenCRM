@@ -1,0 +1,498 @@
+// Prisma schema for Kitchen CRM
+// Основная БД — PostgreSQL (по спецификации).
+// Для локального запуска/демо используется SQLite через driver adapter.
+// Для переключения на PostgreSQL: установите provider = "postgresql",
+// используйте @prisma/adapter-pg и DATABASE_URL с postgresql://.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ───────────────────────────── Пользователи / Auth ─────────────────────────────
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  DESIGNER
+  MEASURER
+  INSTALLER
+  ACCOUNTANT
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String?
+  role         UserRole @default(MANAGER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // связи
+  ordersManager       Order[]           @relation("ManagerOrders")
+  measurements        Measurement[]
+  designs             DesignProject[]
+  installationsLead   Installation[]
+  refreshTokens       RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("refresh_tokens")
+}
+
+// ───────────────────────────── CRM: Клиенты ─────────────────────────────
+
+enum ClientSource {
+  WEBSITE
+  ADVERTISING
+  REFERRAL
+  WALK_IN
+  CALL
+  OTHER
+}
+
+enum ClientStatus {
+  NEW
+  ACTIVE
+  ARCHIVED
+}
+
+model Client {
+  id        String       @id @default(uuid())
+  firstName String
+  lastName  String
+  phone     String       @unique
+  email     String?
+  address   String?
+  source    ClientSource @default(OTHER)
+  status    ClientStatus @default(NEW)
+  notes     String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  interactions Interaction[]
+  orders       Order[]
+
+  @@map("clients")
+}
+
+enum InteractionType {
+  CALL
+  EMAIL
+  MESSAGE
+  VISIT
+}
+
+enum InteractionDirection {
+  INCOMING
+  OUTGOING
+}
+
+model Interaction {
+  id          String                @id @default(uuid())
+  clientId    String
+  client      Client                @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  type        InteractionType
+  direction   InteractionDirection
+  subject     String
+  description String?
+  createdAt   DateTime              @default(now())
+
+  @@map("interactions")
+}
+
+// ───────────────────────────── Заказы ─────────────────────────────
+
+enum OrderStatus {
+  CREATED
+  MEASURED
+  DESIGNED
+  CALCULATED
+  CONTRACTED
+  PRODUCTION
+  DELIVERY
+  INSTALLATION
+  COMPLETED
+  WARRANTY
+  CLOSED
+}
+
+model Order {
+  id          String      @id @default(uuid())
+  number      String      @unique
+  clientId    String
+  client      Client      @relation(fields: [clientId], references: [id])
+  status      OrderStatus @default(CREATED)
+  managerId   String?
+  manager     User?       @relation("ManagerOrders", fields: [managerId], references: [id])
+  totalAmount Decimal     @default(0)
+  paidAmount  Decimal     @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  items         OrderItem[]
+  measurements  Measurement[]
+  designs       DesignProject[]
+  calculations  Calculation[]
+  documents     Document[]
+  payments      Payment[]
+  invoices      Invoice[]
+  deliveries    Delivery[]
+  installations Installation[]
+  warranties    Warranty[]
+  productionJobs ProductionJob[] @relation("OrderProduction")
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id            String  @id @default(uuid())
+  orderId       String
+  order         Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  name          String
+  specification Json
+  quantity      Int     @default(1)
+  unitPrice     Decimal @default(0)
+
+  @@map("order_items")
+}
+
+// ───────────────────────────── Замеры ─────────────────────────────
+
+enum MeasurementStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Measurement {
+  id          String           @id @default(uuid())
+  orderId     String
+  order       Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  measurerId  String
+  measurer    User             @relation(fields: [measurerId], references: [id])
+  scheduledAt DateTime
+  completedAt DateTime?
+  status      MeasurementStatus @default(SCHEDULED)
+  address     String
+  notes       String?
+
+  rooms MeasurementRoom[]
+
+  @@map("measurements")
+}
+
+model MeasurementRoom {
+  id            String      @id @default(uuid())
+  measurementId String
+  measurement   Measurement @relation(fields: [measurementId], references: [id], onDelete: Cascade)
+  name          String
+  data          Json
+
+  @@map("measurement_rooms")
+}
+
+// ───────────────────────────── Проектирование ─────────────────────────────
+
+enum DesignStatus {
+  DRAFT
+  REVIEW
+  APPROVED
+  REJECTED
+}
+
+model DesignProject {
+  id          String       @id @default(uuid())
+  orderId     String
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  designerId  String
+  designer    User         @relation(fields: [designerId], references: [id])
+  version     Int          @default(1)
+  status      DesignStatus @default(DRAFT)
+  layoutData  Json?
+  fileUrl     String?
+  createdAt   DateTime     @default(now())
+
+  calculations Calculation[]
+
+  @@map("design_projects")
+}
+
+// ───────────────────────────── Калькулятор ─────────────────────────────
+
+enum CalculationStatus {
+  DRAFT
+  FINAL
+}
+
+enum PriceCategory {
+  MATERIAL
+  HARDWARE
+  WORK
+  SERVICE
+}
+
+model PriceItem {
+  id        String        @id @default(uuid())
+  category  PriceCategory
+  name      String
+  unit      String
+  unitPrice Decimal      
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@map("price_items")
+}
+
+model Calculation {
+  id        String            @id @default(uuid())
+  orderId   String
+  order     Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  designId  String?
+  design    DesignProject?   @relation(fields: [designId], references: [id])
+  version   Int               @default(1)
+  status    CalculationStatus @default(DRAFT)
+  totalCost Decimal           @default(0)
+  breakdown Json?
+  createdAt DateTime          @default(now())
+
+  @@map("calculations")
+}
+
+// ───────────────────────────── Документы ─────────────────────────────
+
+enum DocumentType {
+  CONTRACT
+  SPECIFICATION
+  ACT
+  INVOICE
+  WARRANTY_CERTIFICATE
+}
+
+enum DocumentStatus {
+  DRAFT
+  SENT
+  SIGNED
+  ARCHIVED
+}
+
+model Document {
+  id        String         @id @default(uuid())
+  orderId   String
+  order     Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type      DocumentType
+  number    String
+  status    DocumentStatus @default(DRAFT)
+  fileUrl   String?
+  signedAt  DateTime?
+  createdAt DateTime       @default(now())
+
+  @@map("documents")
+}
+
+// ───────────────────────────── Производство ─────────────────────────────
+
+model ProductionPartner {
+  id           String   @id @default(uuid())
+  name         String
+  contactPerson String
+  phone        String
+  email        String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  jobs ProductionJob[]
+
+  @@map("production_partners")
+}
+
+enum ProductionStatus {
+  QUEUED
+  ACCEPTED
+  IN_PROGRESS
+  QUALITY_CHECK
+  READY
+  SHIPPED
+}
+
+model ProductionJob {
+  id          String            @id @default(uuid())
+  orderId     String
+  order       Order             @relation("OrderProduction", fields: [orderId], references: [id])
+  partnerId   String?
+  partner     ProductionPartner? @relation(fields: [partnerId], references: [id])
+  status      ProductionStatus  @default(QUEUED)
+  deadline    DateTime
+  startedAt   DateTime?
+  completedAt DateTime?
+  notes       String?
+  createdAt   DateTime          @default(now())
+
+  @@map("production_jobs")
+}
+
+// ───────────────────────────── Финансы ─────────────────────────────
+
+enum PaymentType {
+  PREPAYMENT
+  MILESTONE
+  FINAL
+  REFUND
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model Payment {
+  id        String         @id @default(uuid())
+  orderId   String
+  order     Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amount    Decimal       
+  type      PaymentType
+  method    PaymentMethod
+  status    PaymentStatus  @default(PENDING)
+  paidAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  @@map("payments")
+}
+
+enum InvoiceStatus {
+  ISSUED
+  PAID
+  CANCELLED
+}
+
+model Invoice {
+  id        String        @id @default(uuid())
+  orderId   String
+  order     Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  number    String
+  amount    Decimal      
+  status    InvoiceStatus @default(ISSUED)
+  dueDate   DateTime
+  createdAt DateTime      @default(now())
+
+  @@map("invoices")
+}
+
+// ───────────────────────────── Доставка и монтаж ─────────────────────────────
+
+enum DeliveryStatus {
+  PLANNED
+  IN_TRANSIT
+  DELIVERED
+  FAILED
+}
+
+model Delivery {
+  id           String         @id @default(uuid())
+  orderId      String
+  order        Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  address      String
+  scheduledAt  DateTime
+  status       DeliveryStatus @default(PLANNED)
+  driverName   String?
+  vehiclePlate String?
+  completedAt  DateTime?
+  createdAt    DateTime       @default(now())
+
+  @@map("deliveries")
+}
+
+enum InstallationStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  ISSUES
+}
+
+model Installation {
+  id           String              @id @default(uuid())
+  orderId      String
+  order        Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  teamLeadId   String
+  teamLead     User                @relation(fields: [teamLeadId], references: [id])
+  address      String
+  scheduledAt  DateTime
+  status       InstallationStatus  @default(PLANNED)
+  completedAt  DateTime?
+  notes        String?
+  createdAt    DateTime            @default(now())
+
+  @@map("installations")
+}
+
+// ───────────────────────────── Гарантия ─────────────────────────────
+
+enum WarrantyStatus {
+  ACTIVE
+  EXPIRED
+  VOIDED
+}
+
+model Warranty {
+  id             String         @id @default(uuid())
+  orderId        String
+  order          Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  startDate      DateTime
+  durationMonths Int            @default(24)
+  endDate        DateTime
+  status         WarrantyStatus @default(ACTIVE)
+  createdAt      DateTime       @default(now())
+
+  claims WarrantyClaim[]
+
+  @@map("warranties")
+}
+
+enum ClaimStatus {
+  SUBMITTED
+  REVIEWED
+  IN_REPAIR
+  RESOLVED
+  REJECTED
+}
+
+model WarrantyClaim {
+  id          String       @id @default(uuid())
+  warrantyId  String
+  warranty    Warranty     @relation(fields: [warrantyId], references: [id], onDelete: Cascade)
+  description String
+  status      ClaimStatus  @default(SUBMITTED)
+  createdAt   DateTime     @default(now())
+  resolvedAt  DateTime?
+
+  @@map("warranty_claims")
+}
+
+// ───────────────────────────── Производство (связь с Order) ─────────────────────────────
+// Добавляем связь в Order через relation("OrderProduction") — Prisma требует,
+// чтобы модель ProductionJob уже была объявлена. Связь объявлена выше.
