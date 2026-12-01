@@ -1,13 +1,4 @@
 # CI/CD для Kitchen CRM
-#
-# Для активации:
-# 1. Создайте токен со scope 'repo' и 'workflow':
-#    GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)
-#    → Generate new token → отметить 'repo' и 'workflow'
-# 2. Передайте токен мне, и я запушу этот файл
-#
-# Или добавьте файл вручную через GitHub UI.
-
 name: CI
 
 on:
@@ -38,7 +29,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql://test:test@localhost:5432/kitchen_crm_test?schema=public
-      JWT_SECRET: ci-test-secret-do-not-use-in-production-64chars
+      JWT_SECRET: ci-test-secret-do-not-use-in-production-padded-to-64-characters!!
       NODE_ENV: test
 
     steps:
@@ -58,7 +49,11 @@ jobs:
         working-directory: backend
         run: npx prisma generate
 
-      - name: Run migrations
+      - name: Run migrations (smoke-test на чистой БД)
+        working-directory: backend
+        run: npx prisma migrate deploy
+
+      - name: Migrations idempotent (повторный deploy без изменений)
         working-directory: backend
         run: npx prisma migrate deploy
 
