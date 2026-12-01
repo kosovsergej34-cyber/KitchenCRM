@@ -172,13 +172,67 @@ export const automationService = {
         return { action: 'calendar_event_created' };
 
       case 'CREATE_TASK':
-        return { action: 'task_created', note: 'Задача проектирования создана' };
+        // Создаём задачу в календаре для дизайнера
+        if (orderId) {
+          const order = await prisma.order.findUnique({
+            where: { id: orderId },
+            select: { id: true, number: true, managerId: true },
+          });
+          if (order) {
+            await prisma.calendarEvent.create({
+              data: {
+                type: 'DESIGN_REVIEW',
+                title: `Проектирование: ${order.number}`,
+                orderId,
+                startAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+                assignedTo: order.managerId,
+              },
+            });
+          }
+        }
+        return { action: 'task_created', orderId };
 
       case 'CREATE_FINAL_ESTIMATE':
-        return { action: 'final_estimate', note: 'Финальная смета сформирована' };
+        // Создаём финальный расчёт на основе последней версии проекта
+        if (orderId) {
+          const design = await prisma.designProject.findFirst({
+            where: { orderId, status: 'APPROVED' },
+            orderBy: { version: 'desc' },
+          });
+          if (design) {
+            await prisma.calculation.create({
+              data: {
+                orderId,
+                designId: design.id,
+                version: 1,
+                status: 'FINAL',
+                totalCost: 0,
+              },
+            });
+          }
+        }
+        return { action: 'final_estimate_created', orderId };
 
       case 'FIX_OBLIGATIONS':
-        return { action: 'obligations_fixed', note: 'Обязательства зафиксированы' };
+        // Фиксируем обязательства — создаём запись в audit log
+        if (orderId) {
+          const order = await prisma.order.findUnique({
+            where: { id: orderId },
+            select: { id: true, number: true, totalAmount: true, paidAmount: true },
+          });
+          if (order) {
+            await prisma.auditLog.create({
+              data: {
+                orderId,
+                action: 'CREATE',
+                entity: 'obligations',
+                entityId: order.id,
+                description: `Обязательства зафиксированы: заказ ${order.number}, сумма ${order.totalAmount}`,
+              },
+            });
+          }
+        }
+        return { action: 'obligations_fixed', orderId };
 
       case 'UPDATE_PAYMENT_STATUS':
         if (orderId) {
@@ -207,13 +261,75 @@ export const automationService = {
         return { action: 'deadline_created' };
 
       case 'SEND_REMINDER':
-        return { action: 'reminder_sent', note: 'Напоминание отправлено' };
+        // Создаём напоминание в календаре + сообщение
+        if (orderId) {
+          await prisma.calendarEvent.create({
+            data: {
+              type: 'REMINDER',
+              title: 'Напоминание: срок производства приближается',
+              orderId,
+              startAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            },
+          });
+          const order = await prisma.order.findUnique({
+            where: { id: orderId },
+            select: { id: true, number: true, clientId: true },
+          });
+          if (order) {
+            await prisma.messageLog.create({
+              data: {
+                channel: 'MANUAL',
+                direction: 'OUTGOING',
+                sender: 'system',
+                recipient: 'manager',
+                body: `Напоминание: срок производства по заказу ${order.number} приближается`,
+                orderId,
+                clientId: order.clientId,
+                deliveryStatus: 'SENT',
+              },
+            });
+          }
+        }
+        return { action: 'reminder_sent', orderId };
 
       case 'CREATE_REPAIR_TASK':
-        return { action: 'repair_task_created' };
+        // Создаём запись о дефекте и задачу на устранение
+        if (orderId) {
+          await prisma.calendarEvent.create({
+            data: {
+              type: 'OTHER',
+              title: 'Устранение дефекта',
+              orderId,
+              startAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+            },
+          });
+          await prisma.auditLog.create({
+            data: {
+              orderId,
+              action: 'CREATE',
+              entity: 'repair_task',
+              description: 'Создана задача на устранение дефекта',
+            },
+          });
+        }
+        return { action: 'repair_task_created', orderId };
 
       case 'CREATE_DELIVERY_DOCS':
-        return { action: 'delivery_docs_created', note: 'Пакет документов сдачи создан' };
+        // Создаём пакет документов сдачи (акт приёмки)
+        if (orderId) {
+          const yearStart = new Date(new Date().getFullYear(), 0, 1);
+          const seq = await prisma.document.count({ where: { createdAt: { gte: yearStart } } });
+          const { generateDocNumber } = await import('../../utils/helpers.js');
+          await prisma.document.create({
+            data: {
+              orderId,
+              type: 'ACT',
+              number: generateDocNumber('ACT', seq + 1),
+              status: 'DRAFT',
+            },
+          });
+        }
+        return { action: 'delivery_docs_created', orderId };
 
       case 'START_WARRANTY':
         if (orderId) {
