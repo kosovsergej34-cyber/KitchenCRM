@@ -18,3 +18,4 @@ prisma/migrations/dev.db*
 
 # uploads
 uploads/
+storage/

@@ -75,6 +75,18 @@ router.post('/designs/:id/review', validateParams(idParam), validateBody(reviewD
   sendSuccess(res, await portalService.reviewDesign(req.clientId!, req.params.id, req.body.action));
 }));
 
+// GET /api/portal/documents/:id/download — скачать свой документ (только SENT/SIGNED)
+router.get('/documents/:id/download', validateParams(idParam), asyncHandler(async (req, res) => {
+  const loc = await portalService.getDocumentPdf(req.clientId!, req.params.id);
+  if (loc.redirectUrl) {
+    res.redirect(loc.redirectUrl);
+    return;
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(loc.document.number)}.pdf"`);
+  res.sendFile(loc.localPath!);
+}));
+
 // GET /api/portal/orders/:id/documents
 router.get('/orders/:id/documents', validateParams(idParam), asyncHandler(async (req, res) => {
   sendSuccess(res, await portalService.getDocuments(req.clientId!, req.params.id));

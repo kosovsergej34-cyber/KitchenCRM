@@ -169,6 +169,15 @@ export const portalService = {
     return prisma.document.findMany({ where: { orderId, status: { in: ['SENT', 'SIGNED'] } }, orderBy: { createdAt: 'desc' } });
   },
 
+  /** Скачивание PDF клиентом: только свой документ и только SENT/SIGNED */
+  async getDocumentPdf(clientId: string, documentId: string) {
+    const d = await prisma.document.findUnique({ where: { id: documentId }, include: { order: true } });
+    if (!d || d.order.clientId !== clientId) throw { status: 404, message: 'Документ не найден' };
+    if (!['SENT', 'SIGNED'].includes(d.status)) throw { status: 403, message: 'Документ ещё не отправлен' };
+    const { documentService } = await import('../documents/service.js');
+    return documentService.getPdfLocation(documentId);
+  },
+
   async getPayments(clientId: string, orderId: string) {
     const order = await prisma.order.findFirst({ where: { id: orderId, clientId } });
     if (!order) throw { status: 404, message: 'Заказ не найден' };

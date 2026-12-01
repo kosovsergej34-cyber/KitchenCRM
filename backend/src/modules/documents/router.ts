@@ -29,4 +29,21 @@ router.patch('/:id/status', requireRole('OWNER', 'MANAGER', 'ACCOUNTANT'), valid
   sendSuccess(res, await documentService.updateStatus(req.params.id, req.body.status, req.body.signedAt));
 }));
 
+// POST /api/v1/documents/:id/regenerate — перегенерация PDF (не для SIGNED)
+router.post('/:id/regenerate', requireRole('OWNER', 'MANAGER', 'ACCOUNTANT'), validateParams(idParam), asyncHandler(async (req, res) => {
+  sendSuccess(res, await documentService.regeneratePdf(req.params.id));
+}));
+
+// GET /api/v1/documents/:id/download — скачать PDF (S3 → redirect, локально → стрим)
+router.get('/:id/download', requireRole('OWNER', 'MANAGER', 'DESIGNER', 'ACCOUNTANT', 'PRODUCTION'), validateParams(idParam), asyncHandler(async (req, res) => {
+  const loc = await documentService.getPdfLocation(req.params.id);
+  if (loc.redirectUrl) {
+    res.redirect(loc.redirectUrl);
+    return;
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(loc.document.number)}.pdf"`);
+  res.sendFile(loc.localPath!);
+}));
+
 export default router;
