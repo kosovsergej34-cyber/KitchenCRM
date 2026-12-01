@@ -3,6 +3,8 @@ import {
   UserOutlined, LogoutOutlined, DashboardOutlined, TeamOutlined, ShoppingCartOutlined,
   ToolOutlined, BgColorsOutlined, CalculatorOutlined, FileTextOutlined, ForkOutlined,
   DollarOutlined, TruckOutlined, SafetyCertificateOutlined, BarChartOutlined, GlobalOutlined,
+  CalendarOutlined, MessageOutlined, ThunderboltOutlined, SwapOutlined, WalletOutlined,
+  ApartmentOutlined, SafetyOutlined,
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../hooks/useAuth';
@@ -23,6 +25,15 @@ const menuItems = [
   { key: '/delivery', icon: <TruckOutlined />, label: 'Доставка и монтаж' },
   { key: '/warranty', icon: <SafetyCertificateOutlined />, label: 'Гарантия' },
   { key: '/analytics', icon: <BarChartOutlined />, label: 'Аналитика' },
+  { type: 'divider' as const },
+  { key: '/calendar', icon: <CalendarOutlined />, label: 'Календарь' },
+  { key: '/messages', icon: <MessageOutlined />, label: 'Сообщения' },
+  { key: '/automations', icon: <ThunderboltOutlined />, label: 'Автоматизации' },
+  { key: '/changes', icon: <SwapOutlined />, label: 'Изменения' },
+  { key: '/taxes', icon: <WalletOutlined />, label: 'Налоги (НПД)' },
+  { key: '/bazis', icon: <ApartmentOutlined />, label: 'БАЗИС' },
+  { key: '/consents', icon: <SafetyOutlined />, label: 'Согласия ПД' },
+  { type: 'divider' as const },
   { key: '/portal', icon: <GlobalOutlined />, label: 'Клиентский кабинет' },
 ];
 
@@ -36,10 +47,7 @@ export default function Layout() {
       key: 'logout',
       icon: <LogoutOutlined />,
       label: 'Выйти',
-      onClick: () => {
-        logout();
-        navigate('/login');
-      },
+      onClick: () => { logout(); navigate('/login'); },
     },
   ];
 
@@ -47,26 +55,16 @@ export default function Layout() {
 
   return (
     <AntLayout className="app-layout">
-      <Sider breakpoint="lg" collapsedWidth="0" width={220}>
-        <div className="app-logo">
-          <span>🍳 Kitchen CRM</span>
-        </div>
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          items={menuItems}
-          onClick={({ key }) => navigate(key)}
-        />
+      <Sider breakpoint="lg" collapsedWidth="0" width={240}>
+        <div className="app-logo"><span>🍳 Kitchen CRM</span></div>
+        <Menu theme="dark" mode="inline" selectedKeys={[selectedKey]} items={menuItems} onClick={({ key }) => navigate(key)} />
       </Sider>
       <AntLayout>
         <Header style={{ background: '#fff', padding: '0 24px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
           <Dropdown menu={{ items: userMenu }} placement="bottomRight">
             <Space style={{ cursor: 'pointer' }}>
               <Avatar icon={<UserOutlined />} />
-              <Text>
-                {user?.firstName} {user?.lastName}
-              </Text>
+              <Text>{user?.firstName} {user?.lastName}</Text>
             </Space>
           </Dropdown>
         </Header>
