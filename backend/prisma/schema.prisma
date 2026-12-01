@@ -802,9 +802,10 @@ model BazisProject {
   order         Order    @relation("OrderBazis", fields: [orderId], references: [id], onDelete: Cascade)
   designId      String?
   version       Int      @default(1)
-  sourceFileUrl String?  // исходный файл B3D
-  importStatus  String   @default("pending") // pending, imported, error
+  sourceFileUrl String?
+  importStatus  String   @default("pending")
   importError   String?
+  manifestHash  String?  // SHA-256 от манифеста для проверки дублей
   partsCount    Int      @default(0)
   materialsCount Int     @default(0)
   hardwareCount Int      @default(0)

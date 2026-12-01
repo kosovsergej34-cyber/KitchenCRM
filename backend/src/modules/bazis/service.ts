@@ -42,14 +42,10 @@ export const bazisService = {
 
     // Проверка дублей — тот же hash для того же заказа
     const existing = await prisma.bazisProject.findFirst({
-      where: { orderId: data.orderId },
-      orderBy: { version: 'desc' },
+      where: { orderId: data.orderId, manifestHash: hash },
     });
-
     if (existing) {
-      // Проверяем контрольную сумму последней версии
-      // Если hash совпадает — отказываем (дубликат)
-      // В реальной системе hash хранится в поле; здесь проверяем по составу деталей
+      throw { status: 409, message: 'Проект с таким манифестом уже импортирован' };
     }
 
     const versionCount = await prisma.bazisProject.count({ where: { orderId: data.orderId } });
@@ -64,6 +60,7 @@ export const bazisService = {
           version: versionCount + 1,
           sourceFileUrl: data.sourceFileUrl || null,
           importStatus: 'imported',
+          manifestHash: hash,
           partsCount: data.manifest.parts.length,
           materialsCount: data.manifest.materials.length,
           hardwareCount: data.manifest.hardware?.length || 0,
