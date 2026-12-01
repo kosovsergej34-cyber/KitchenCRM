@@ -67,7 +67,15 @@ for domain in "${SSL_DOMAINS[@]}"; do
   echo "SSL ${domain}: valid until ${expiry}"
 done
 
-COMPOSE=(docker-compose --project-directory . -f "$COMPOSE_FILE")
+# docker compose (v2 plugin) или docker-compose (standalone) — что есть на сервере
+if docker compose version >/dev/null 2>&1; then
+  COMPOSE=(docker compose --project-directory . -f "$COMPOSE_FILE")
+elif command -v docker-compose >/dev/null 2>&1; then
+  COMPOSE=(docker-compose --project-directory . -f "$COMPOSE_FILE")
+else
+  echo "ERROR: ни 'docker compose', ни 'docker-compose' не найдены."
+  exit 1
+fi
 
 echo "Starting Kitchen CRM production stack..."
 "${COMPOSE[@]}" config --quiet
@@ -89,6 +97,12 @@ done
 echo "Waiting for backend migrations and API startup..."
 for attempt in $(seq 1 90); do
   if "${COMPOSE[@]}" exec -T backend node -e "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
+    # Первичное создание OWNER (идемпотентно, без демо-данных seed)
+    echo "Ensuring OWNER account exists..."
+    if ! "${COMPOSE[@]}" exec -T backend node dist/scripts/createOwner.js; then
+      echo "ERROR: не удалось создать OWNER. Проверьте SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD."
+      exit 1
+    fi
     echo "Deployment completed."
     echo "CRM: https://crm.kosovmebel.ru"
     echo "Client portal: https://client.kosovmebel.ru"

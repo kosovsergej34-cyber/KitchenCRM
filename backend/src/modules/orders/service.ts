@@ -115,17 +115,30 @@ export const orderService = {
     });
   },
 
-  async cancel(id: string) {
+  async cancel(id: string, actorId?: string) {
     const order = await prisma.order.findUnique({ where: { id } });
     if (!order) throw { status: 404, message: 'Заказ не найден' };
     if (['ACCEPTANCE', 'CLOSING', 'WARRANTY'].includes(order.status)) {
       throw { status: 400, message: 'Нельзя отменить завершённый заказ' };
     }
-    // БЕЗ физического удаления — помечаем как отменённый
-    // Данные (платежи, документы, задания) сохраняются для истории
-    return prisma.order.update({
-      where: { id },
-      data: { status: 'CLOSING' }, // отменён = закрытие с пометкой
+    // БЕЗ физического удаления. Отмена идёт через state machine
+    // (этапы синхронизируются) и фиксируется в аудите с исходным
+    // статусом — финансовые отчёты могут отличать отмену от закрытия.
+    return prisma.$transaction(async (tx) => {
+      const updated = await transitionOrder(tx, id, 'CLOSING', { skipPreconditions: true });
+      await tx.auditLog.create({
+        data: {
+          action: 'STATUS_CHANGE',
+          entity: 'order',
+          entityId: id,
+          orderId: id,
+          userId: actorId || null,
+          description: `Заказ ${order.number} ОТМЕНЁН (оплачено ${order.paidAmount} из ${order.totalAmount})`,
+          oldValue: order.status,
+          newValue: 'CLOSING',
+        },
+      });
+      return updated;
     });
   },
 

@@ -82,23 +82,49 @@ if has "EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid=e.enumtypid WHER
   echo "Роль ADMIN устранена."
 fi
 
-# ── 3. Определяем, какие миграции УЖЕ фактически применены (по маркерам) ──
+# ── 3. Определяем, какие миграции УЖЕ фактически применены (строгие маркеры) ──
 declare -a TO_RESOLVE=()
 
-# init: базовые таблицы есть (проверено выше)
+# init: ПОЛНЫЙ набор ключевых таблиц, а не только users.
+# Частичная/повреждённая схема — это не db-push база, baseline невозможен.
+REQUIRED_TABLES=(users clients orders order_items order_stages payments invoices documents refresh_tokens measurements design_projects calculations production_jobs production_partners deliveries installations warranties purchase_requests purchase_items purchase_deliveries purchase_delivery_items otp_codes consent_records audit_logs)
+MISSING=""
+for t in "${REQUIRED_TABLES[@]}"; do
+  if ! has "EXISTS (SELECT 1 FROM pg_tables WHERE schemaname='public' AND tablename='$t')"; then
+    MISSING="$MISSING $t"
+  fi
+done
+if [[ -n "$MISSING" ]]; then
+  echo "ERROR: схема неполна — отсутствуют таблицы:$MISSING"
+  echo "Это не целостная db-push база. Восстановите БД из бэкапа или разверните заново."
+  exit 1
+fi
 TO_RESOLVE+=("20261201000000_init")
 
-# hash_refresh_tokens: только чистит plaintext-токены; безопасно выполнить вручную
+# hash_refresh_tokens: чистка plaintext-токенов ОБЯЗАНА пройти успешно,
+# иначе помечать миграцию применённой нельзя.
 echo "Чищу legacy plaintext refresh-токены (пользователи просто перелогинятся)..."
-psql_js "DELETE FROM refresh_tokens WHERE token !~ '^[0-9a-f]{64}\$'" >/dev/null || true
+if ! psql_js "DELETE FROM refresh_tokens WHERE token !~ '^[0-9a-f]{64}\$'" >/dev/null; then
+  echo "ERROR: не удалось удалить legacy refresh-токены. Baseline остановлен."
+  exit 1
+fi
 TO_RESOLVE+=("20261201160000_hash_refresh_tokens")
 
-# security_integrity_hardening: маркер — таблица doc_counters
-if has "EXISTS (SELECT 1 FROM pg_tables WHERE tablename='doc_counters')"; then
+# security_integrity_hardening: ВСЕ маркеры миграции, не один
+if has "EXISTS (SELECT 1 FROM pg_tables WHERE tablename='doc_counters')
+        AND EXISTS (SELECT 1 FROM pg_tables WHERE tablename='file_objects')
+        AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='production_partners' AND column_name='userId')
+        AND EXISTS (SELECT 1 FROM pg_indexes WHERE indexname='documents_number_key')
+        AND EXISTS (SELECT 1 FROM pg_indexes WHERE indexname='invoices_number_key')
+        AND EXISTS (SELECT 1 FROM pg_indexes WHERE indexname='purchase_delivery_items_deliveryId_purchaseItemId_key')"; then
   TO_RESOLVE+=("20261202000000_security_integrity_hardening")
 fi
-# sync_enums_with_schema: маркер — enum ClientSource
-if has "EXISTS (SELECT 1 FROM pg_type WHERE typname='ClientSource')"; then
+# sync_enums_with_schema: ключевые enum-типы И фактический тип колонок
+if has "EXISTS (SELECT 1 FROM pg_type WHERE typname='ClientSource')
+        AND EXISTS (SELECT 1 FROM pg_type WHERE typname='DocumentStatus')
+        AND EXISTS (SELECT 1 FROM pg_type WHERE typname='ExecutionStatus')
+        AND (SELECT udt_name FROM information_schema.columns WHERE table_name='clients' AND column_name='status') = 'ClientStatus'
+        AND (SELECT udt_name FROM information_schema.columns WHERE table_name='documents' AND column_name='status') = 'DocumentStatus'"; then
   TO_RESOLVE+=("20261202010000_sync_enums_with_schema")
 fi
 
@@ -136,6 +162,14 @@ SELECT prefix || '-' || EXTRACT(YEAR FROM now())::int,
 FROM documents, LATERAL (SELECT SPLIT_PART(number, '-', 1) AS prefix) p
 WHERE number ~ '^[A-Z]+-[0-9]{4}-[0-9]+\$'
 GROUP BY prefix
+ON CONFLICT (key) DO UPDATE SET value = GREATEST(doc_counters.value, EXCLUDED.value);
+-- Последовательности поступлений: PURDEL-<purchaseRequestId> (номер вида <PUR>-D<n>)
+INSERT INTO doc_counters(key, value)
+SELECT 'PURDEL-' || \"purchaseRequestId\",
+       MAX(SUBSTRING(number FROM '-D([0-9]+)\$')::int)
+FROM purchase_deliveries
+WHERE number ~ '-D[0-9]+\$'
+GROUP BY \"purchaseRequestId\"
 ON CONFLICT (key) DO UPDATE SET value = GREATEST(doc_counters.value, EXCLUDED.value);
 " >/dev/null
 

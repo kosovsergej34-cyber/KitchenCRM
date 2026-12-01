@@ -1,5 +1,5 @@
 import prisma from '../../config/prisma.js';
-import { statusIndex } from '../../services/orderTransitions.js';
+import { transitionOrder } from '../../services/orderTransitions.js';
 import type { UserPayload } from '../../middleware/types.js';
 
 /** MEASURER работает только со своими замерами */
@@ -82,11 +82,8 @@ export const measurementService = {
     if (!m) throw { status: 404, message: 'Замер не найден' };
     assertMeasurerOwnership(m, actor);
     const result = await prisma.$transaction(async (tx) => {
-      // Статус заказа двигается только вперёд
-      const order = await tx.order.findUnique({ where: { id: m.orderId } });
-      if (order && statusIndex(order.status) < statusIndex('MEASUREMENT_DONE')) {
-        await tx.order.update({ where: { id: m.orderId }, data: { status: 'MEASUREMENT_DONE' } });
-      }
+      // Статус и этапы двигаются согласованно через state machine
+      await transitionOrder(tx, m.orderId, 'MEASUREMENT_DONE', { skipPreconditions: true, silentIfBehind: true });
       return tx.measurement.update({
         where: { id },
         data: {

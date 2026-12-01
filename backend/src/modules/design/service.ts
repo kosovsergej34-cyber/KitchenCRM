@@ -1,4 +1,5 @@
 import prisma from '../../config/prisma.js';
+import { transitionOrder } from '../../services/orderTransitions.js';
 
 export const designService = {
   async list(query: { page: number; pageSize: number; orderId?: string; status?: string; designerId?: string }) {
@@ -67,11 +68,14 @@ export const designService = {
   async updateStatus(id: string, status: string) {
     const d = await prisma.designProject.findUnique({ where: { id } });
     if (!d) throw { status: 404, message: 'Проект не найден' };
-    // Если проект утверждён — переводим заказ в DESIGNED
-    if (status === 'APPROVED') {
-      await prisma.order.update({ where: { id: d.orderId }, data: { status: 'DESIGN_REVIEW' } });
-    }
-    return prisma.designProject.update({ where: { id }, data: { status: status as any } });
+    // Утверждение проекта двигает заказ через state machine:
+    // только вперёд, этапы синхронно; откатов из поздних статусов нет.
+    return prisma.$transaction(async (tx) => {
+      if (status === 'APPROVED') {
+        await transitionOrder(tx, d.orderId, 'DESIGN_REVIEW', { skipPreconditions: true, silentIfBehind: true });
+      }
+      return tx.designProject.update({ where: { id }, data: { status: status as any } });
+    });
   },
 
   async setFileUrl(id: string, fileUrl: string) {

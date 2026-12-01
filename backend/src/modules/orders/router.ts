@@ -76,7 +76,7 @@ router.delete(
   requireRole('OWNER', 'MANAGER'),
   validateParams(idParam),
   asyncHandler(async (req, res) => {
-    await orderService.cancel(req.params.id);
+    await orderService.cancel(req.params.id, req.user?.userId);
     sendSuccess(res, { deleted: true });
   })
 );

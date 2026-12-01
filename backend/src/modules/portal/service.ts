@@ -4,11 +4,15 @@ import prisma from '../../config/prisma.js';
 import config from '../../config/env.js';
 import { normalizePhone } from '../../utils/helpers.js';
 import { PORTAL_AUDIENCE } from '../../middleware/auth.js';
-import { statusIndex } from '../../services/orderTransitions.js';
+import { transitionOrder } from '../../services/orderTransitions.js';
 import { sendSms } from '../../services/smsService.js';
 
 const CODE_TTL_MINUTES = 5;
 const MAX_ATTEMPTS = 3;
+// Анти-SMS-флуд по номеру: повторный код не чаще раза в минуту
+// и не более 5 кодов в час на один телефон (независимо от IP).
+const RESEND_COOLDOWN_MS = 60 * 1000;
+const MAX_CODES_PER_HOUR = 5;
 
 function generateCode(): string {
   if (!config.isProd) return '123456';
@@ -24,6 +28,26 @@ export const portalService = {
     });
     if (!client) {
       throw { status: 404, message: 'Клиент с таким телефоном не найден' };
+    }
+
+    // Cooldown и почасовой лимит по номеру телефона.
+    // В dev отключён (demo-код 123456, SMS не отправляется).
+    if (!config.isDev) {
+    const lastCode = await prisma.otpCode.findFirst({
+      where: { phone: normalized },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    if (lastCode && Date.now() - lastCode.createdAt.getTime() < RESEND_COOLDOWN_MS) {
+      const wait = Math.ceil((RESEND_COOLDOWN_MS - (Date.now() - lastCode.createdAt.getTime())) / 1000);
+      throw { status: 429, message: `Код уже отправлен. Повторный запрос через ${wait} сек.` };
+    }
+    const lastHourCount = await prisma.otpCode.count({
+      where: { phone: normalized, createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) } },
+    });
+    if (lastHourCount >= MAX_CODES_PER_HOUR) {
+      throw { status: 429, message: 'Превышен лимит SMS на этот номер. Попробуйте через час.' };
+    }
     }
 
     // Инвалидируем старые коды
@@ -153,11 +177,7 @@ export const portalService = {
     return prisma.$transaction(async (tx) => {
       const updated = await tx.designProject.update({ where: { id: designId }, data: { status: action as any } });
       if (action === 'APPROVED') {
-        // Статус заказа — только вперёд
-        const order = await tx.order.findUnique({ where: { id: design.orderId } });
-        if (order && statusIndex(order.status) < statusIndex('DESIGN_REVIEW')) {
-          await tx.order.update({ where: { id: design.orderId }, data: { status: 'DESIGN_REVIEW' } });
-        }
+        await transitionOrder(tx, design.orderId, 'DESIGN_REVIEW', { skipPreconditions: true, silentIfBehind: true });
       }
       return updated;
     });

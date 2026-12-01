@@ -32,7 +32,13 @@ set +a
 : "${S3_SECRET_KEY:?S3_SECRET_KEY must be set in .env}"
 S3_BUCKET="${S3_BUCKET:-kitchen-crm}"
 
-COMPOSE=(docker-compose --project-directory . -f "$COMPOSE_FILE")
+if docker compose version >/dev/null 2>&1; then
+  COMPOSE=(docker compose --project-directory . -f "$COMPOSE_FILE")
+elif command -v docker-compose >/dev/null 2>&1; then
+  COMPOSE=(docker-compose --project-directory . -f "$COMPOSE_FILE")
+else
+  fail "ни 'docker compose', ни 'docker-compose' не найдены"
+fi
 
 mkdir -p "$BACKUP_DIR"
 echo "=== Backup Kitchen CRM — $DATE ==="

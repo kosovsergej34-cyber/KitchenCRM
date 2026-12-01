@@ -7,6 +7,7 @@ import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess } from '../../utils/response.js';
 import { requestCodeSchema, verifyCodeSchema, reviewDesignSchema } from './schemas.js';
 import { PORTAL_AUDIENCE } from '../../middleware/auth.js';
+import { otpRequestRateLimiter, otpVerifyRateLimiter } from '../../middleware/rateLimit.js';
 import { z } from 'zod';
 
 const router = Router();
@@ -41,13 +42,13 @@ declare module 'express-serve-static-core' {
 }
 
 // POST /api/portal/auth/request-code
-router.post('/auth/request-code', validateBody(requestCodeSchema), asyncHandler(async (req, res) => {
+router.post('/auth/request-code', otpRequestRateLimiter, validateBody(requestCodeSchema), asyncHandler(async (req, res) => {
   const result = await portalService.requestCode(req.body.phone);
   sendSuccess(res, result);
 }));
 
 // POST /api/portal/auth/verify
-router.post('/auth/verify', validateBody(verifyCodeSchema), asyncHandler(async (req, res) => {
+router.post('/auth/verify', otpVerifyRateLimiter, validateBody(verifyCodeSchema), asyncHandler(async (req, res) => {
   const result = await portalService.verifyCode(req.body.phone, req.body.code);
   sendSuccess(res, result);
 }));

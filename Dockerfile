@@ -14,6 +14,8 @@ COPY --from=backend-build /app/node_modules ./node_modules
 COPY --from=backend-build /app/dist ./dist
 COPY --from=backend-build /app/src ./src
 COPY --from=backend-build /app/prisma ./prisma
+# Шрифты для PDF-генерации (кириллица)
+COPY --from=backend-build /app/assets ./assets
 COPY --from=backend-build /app/prisma.config.ts ./
 COPY --from=backend-build /app/package.json ./
 EXPOSE 4000

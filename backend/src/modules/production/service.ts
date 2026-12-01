@@ -1,5 +1,5 @@
 import prisma from '../../config/prisma.js';
-import { isPrepaymentSatisfied, statusIndex } from '../../services/orderTransitions.js';
+import { isPrepaymentSatisfied, statusIndex, transitionOrder } from '../../services/orderTransitions.js';
 import type { UserPayload } from '../../middleware/types.js';
 
 /**
@@ -109,12 +109,9 @@ export const productionService = {
       }
       const updated = await tx.productionJob.update({ where: { id }, data });
 
-      // Отгрузка переводит заказ в DELIVERY вперёд по flow (без откатов)
+      // Отгрузка переводит заказ в DELIVERY вперёд по flow (этапы синхронно)
       if (status === 'SHIPPED') {
-        const order = await tx.order.findUnique({ where: { id: j.orderId } });
-        if (order && statusIndex(order.status) < statusIndex('DELIVERY')) {
-          await tx.order.update({ where: { id: j.orderId }, data: { status: 'DELIVERY' } });
-        }
+        await transitionOrder(tx, j.orderId, 'DELIVERY', { skipPreconditions: true, silentIfBehind: true });
       }
       return updated;
     });

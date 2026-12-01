@@ -13,6 +13,7 @@ import { ORDER_STATUS_FLOW } from '../utils/order-status.js';
 // Минимальный интерфейс клиента (PrismaClient или TransactionClient)
 type Db = {
   order: { findUnique: (args: any) => Promise<any>; update: (args: any) => Promise<any> };
+  orderStage: { updateMany: (args: any) => Promise<any> };
   calculation: { findFirst: (args: any) => Promise<any> };
   document: { findFirst: (args: any) => Promise<any> };
   productionJob: { findFirst: (args: any) => Promise<any> };
@@ -105,6 +106,11 @@ export interface TransitionOptions {
   allowBackward?: boolean;
   /** Пропустить проверку предусловий (например, отмена заказа) */
   skipPreconditions?: boolean;
+  /**
+   * Бизнес-события (оплата, подписание, отгрузка): если заказ уже
+   * дальше по flow — тихо вернуть его без ошибки и без отката.
+   */
+  silentIfBehind?: boolean;
 }
 
 /**
@@ -121,6 +127,7 @@ export async function transitionOrder(db: Db, orderId: string, nextStatus: strin
   if (toIdx === fromIdx) return order; // идемпотентность
 
   if (toIdx < fromIdx && !options.allowBackward) {
+    if (options.silentIfBehind) return order;
     throw {
       status: 422,
       message: `Переход назад запрещён: ${order.status} → ${nextStatus}. Используйте ручную коррекцию (OWNER).`,
@@ -131,7 +138,31 @@ export async function transitionOrder(db: Db, orderId: string, nextStatus: strin
     await assertPreconditions(db, order, nextStatus);
   }
 
-  return db.order.update({ where: { id: orderId }, data: { status: nextStatus } });
+  const updated = await db.order.update({ where: { id: orderId }, data: { status: nextStatus } });
+  // Этапы заказа всегда следуют за статусом — расхождение progress/status исключено
+  await syncStagesToStatus(db, orderId, nextStatus);
+  return updated;
+}
+
+/**
+ * Синхронизация order_stages со статусом заказа:
+ *  - этапы ДО текущего статуса помечаются выполненными (даты не перезаписываются);
+ *  - этап текущего статуса получает actualStart, если ещё не начат.
+ * Вызывается из transitionOrder и из всех мест, где статус двигается вперёд.
+ */
+export async function syncStagesToStatus(db: Db, orderId: string, status: string): Promise<void> {
+  const idx = statusIndex(status);
+  if (idx < 0) return;
+  const now = new Date();
+  // statusOrder 1-based: этапы с order <= idx — пройдены
+  await db.orderStage.updateMany({
+    where: { orderId, statusOrder: { lte: idx }, isCompleted: false },
+    data: { isCompleted: true, actualEnd: now },
+  });
+  await db.orderStage.updateMany({
+    where: { orderId, statusOrder: idx + 1, actualStart: null },
+    data: { actualStart: now },
+  });
 }
 
 /**
@@ -143,6 +174,7 @@ export async function recalcPaidAmount(
   tx: {
     payment: { findMany: (args: any) => Promise<any[]> };
     order: { findUnique: (args: any) => Promise<any>; update: (args: any) => Promise<any> };
+    orderStage?: { updateMany: (args: any) => Promise<any> };
   },
   orderId: string
 ): Promise<{ paid: number; receipts: number; refunds: number }> {
@@ -168,6 +200,7 @@ export async function recalcPaidAmount(
     paid >= Number(order.totalAmount) * PREPAYMENT_THRESHOLD
   ) {
     await tx.order.update({ where: { id: orderId }, data: { status: 'PRODUCTION_PREP' } });
+    if (tx.orderStage) await syncStagesToStatus(tx as unknown as Db, orderId, 'PRODUCTION_PREP');
   }
 
   return { paid, receipts, refunds };

@@ -77,6 +77,20 @@ export const refreshRateLimiter = createRateLimiter({
   maxRequests: 120,
 });
 
+// OTP-портал: публичные endpoint'ы без аутентификации.
+// request-code жёстко ограничен — каждая попытка стоит денег (SMS).
+export const otpRequestRateLimiter = createRateLimiter({
+  keyPrefix: 'portal:request-code',
+  windowMs: AUTH_WINDOW_MS,
+  maxRequests: 5,
+});
+
+export const otpVerifyRateLimiter = createRateLimiter({
+  keyPrefix: 'portal:verify',
+  windowMs: AUTH_WINDOW_MS,
+  maxRequests: 15,
+});
+
 /** Очистка устаревших записей раз в час. */
 setInterval(() => {
   const now = Date.now();

@@ -1,5 +1,5 @@
 import prisma from '../../config/prisma.js';
-import { statusIndex } from '../../services/orderTransitions.js';
+import { transitionOrder } from '../../services/orderTransitions.js';
 import type { UserPayload } from '../../middleware/types.js';
 
 export const deliveryService = {
@@ -43,11 +43,7 @@ export const deliveryService = {
       const data: Record<string, unknown> = { status: status as any };
       if (status === 'DELIVERED') {
         data.completedAt = new Date();
-        // Статус заказа — только вперёд
-        const order = await tx.order.findUnique({ where: { id: d.orderId } });
-        if (order && statusIndex(order.status) < statusIndex('INSTALLATION')) {
-          await tx.order.update({ where: { id: d.orderId }, data: { status: 'INSTALLATION' } });
-        }
+        await transitionOrder(tx, d.orderId, 'INSTALLATION', { skipPreconditions: true, silentIfBehind: true });
       }
       return tx.delivery.update({ where: { id }, data });
     });
@@ -104,11 +100,7 @@ export const deliveryService = {
       if (notes) data.notes = notes;
       if (status === 'COMPLETED') {
         data.completedAt = new Date();
-        // Статус заказа — только вперёд
-        const order = await tx.order.findUnique({ where: { id: inst.orderId } });
-        if (order && statusIndex(order.status) < statusIndex('ACCEPTANCE')) {
-          await tx.order.update({ where: { id: inst.orderId }, data: { status: 'ACCEPTANCE' } });
-        }
+        await transitionOrder(tx, inst.orderId, 'ACCEPTANCE', { skipPreconditions: true, silentIfBehind: true });
       }
       return tx.installation.update({ where: { id }, data });
     }).then(async (updated) => {

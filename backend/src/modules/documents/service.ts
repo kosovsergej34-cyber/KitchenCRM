@@ -3,7 +3,7 @@ import fs from 'fs';
 import prisma from '../../config/prisma.js';
 import { generateDocNumber } from '../../utils/helpers.js';
 import { nextSequence, yearScope } from '../../utils/counters.js';
-import { statusIndex } from '../../services/orderTransitions.js';
+import { transitionOrder } from '../../services/orderTransitions.js';
 import { automationService } from '../automations/service.js';
 import { generateDocumentPdf, isPdfSupported, type DocumentData } from '../../services/pdfService.js';
 import { fileService } from '../../services/fileService.js';
@@ -164,12 +164,10 @@ export const documentService = {
     const contractSigned = status === 'SIGNED' && d.type === 'CONTRACT' && d.status !== 'SIGNED';
 
     const updated = await prisma.$transaction(async (tx) => {
-      // Подписание договора продвигает заказ до CONTRACT только вперёд (без отката)
+      // Подписание договора продвигает заказ до CONTRACT только вперёд (без отката),
+      // этапы синхронизируются внутри transitionOrder
       if (contractSigned) {
-        const order = await tx.order.findUnique({ where: { id: d.orderId } });
-        if (order && statusIndex(order.status) < statusIndex('CONTRACT')) {
-          await tx.order.update({ where: { id: d.orderId }, data: { status: 'CONTRACT' } });
-        }
+        await transitionOrder(tx, d.orderId, 'CONTRACT', { skipPreconditions: true, silentIfBehind: true });
       }
       return tx.document.update({
         where: { id },

@@ -14,7 +14,8 @@
     "seed": "tsx prisma/seed.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "create-owner": "tsx src/scripts/createOwner.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.658.0",

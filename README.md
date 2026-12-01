@@ -75,6 +75,10 @@ openssl rand -base64 36
 bash deploy/deploy.sh
 ```
 
+Скрипт проверяет env и SSL-сертификаты, поднимает стек, ждёт миграции и health,
+затем идемпотентно создаёт первого OWNER из `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`
+(без демонстрационных данных — seed на production не нужен).
+
 Docker entrypoint выполняет только версионные миграции через `prisma migrate deploy` перед стартом API. Скрипт ожидает PostgreSQL и проверяет готовность API; повторный запуск миграций вручную не требуется.
 
 **Важно:**
@@ -88,7 +92,7 @@ Docker entrypoint выполняет только версионные мигр�
 ## Безопасность
 
 - **Регистрация пользователей** — только владельцем (OWNER). Нет публичной регистрации.
-- **Rate limiting** — 100 запросов / 15 минут / IP; порт API привязан к loopback — внешний трафик только через Nginx.
+- **Rate limiting** — целевые лимиты на критичных endpoint'ах: вход 20/15 мин, refresh 120/15 мин, запрос OTP-кода 5/15 мин, проверка кода 15/15 мин (по IP) + cooldown 60 сек и максимум 5 SMS/час на номер телефона. Порт API привязан к loopback — внешний трафик только через Nginx.
 - **Helmet** — CSP, HSTS, frame-ancestors:none.
 - **JWT** — access 15 минут + refresh 7 дней с ротацией; logout отзывает refresh-токен.
 - **Разделение токенов** — staff (`aud=kitchen-crm:staff`) и portal (`aud=kitchen-crm:portal`); клиентский токен не даёт доступа к внутреннему API.
