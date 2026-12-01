@@ -6,6 +6,7 @@ import config from './config/env.js';
 import { logger } from './config/logger.js';
 import { errorHandler } from './middleware/error.js';
 import { notFoundHandler } from './middleware/notFound.js';
+import { rateLimiter } from './middleware/rateLimit.js';
 
 // Модули
 import authRouter from './modules/auth/router.js';
@@ -36,63 +37,96 @@ import purchasesRouter from './modules/purchases/router.js';
 
 const app = express();
 
-// ── Базовые middleware ──
-app.use(helmet());
-app.use(cors({ origin: config.corsOrigin.split(','), credentials: true }));
+// ── Безопасность ──
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:', 'https:'],
+      connectSrc: ["'self'"],
+      fontSrc: ["'self'", 'https:'],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+  },
+  crossOriginEmbedderPolicy: false,
+  hsts: {
+    maxAge: 31536000, // 1 год
+    includeSubDomains: true,
+    preload: true,
+  },
+}));
+
+app.use(cors({
+  origin: config.corsOrigin.split(',').map((s: string) => s.trim()),
+  credentials: true,
+  methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
+
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use(rateLimiter);
+
 if (config.isDev) {
   app.use(morgan('dev'));
 }
 
-// ── Health check ──
-app.get('/api/health', (_req, res) => {
+// ── Health check (без авторизации) ──
+app.get('/api/v1/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'kitchen-crm-backend',
-    version: '0.1.0',
+    version: '1.0.0',
     timestamp: new Date().toISOString(),
   });
 });
 
-// ── Маршруты API ──
-app.use('/api/auth', authRouter);
-app.use('/api/clients', clientsRouter);
-app.use('/api/orders', ordersRouter);
-app.use('/api/measurements', measurementsRouter);
-app.use('/api/designs', designRouter);
-app.use('/api/calculations', calculatorRouter);
-app.use('/api/documents', documentsRouter);
-app.use('/api/production', productionRouter);
-app.use('/api/finance', financeRouter);
-app.use('/api/portal', portalRouter);
-app.use('/api/deliveries', deliveryRouter.delivery); // /api/deliveries/*
-app.use('/api/installations', deliveryRouter.installation); // /api/installations/*
-app.use('/api/warranties', warrantyRouter);
-app.use('/api/analytics', analyticsRouter);
-app.use('/api/stages', stagesRouter);
-app.use('/api/costs', costsRouter);
-app.use('/api/discrepancies', discrepanciesRouter);
-app.use('/api/audit', auditRouter);
-app.use('/api/automations', automationsRouter);
-app.use('/api/changes', changesRouter);
-app.use('/api/taxes', taxesRouter);
-app.use('/api/bazis', bazisRouter);
-app.use('/api/messages', messagesRouter);
-app.use('/api/calendar', calendarRouter);
-app.use('/api/consents', consentsRouter);
-app.use('/api/purchases', purchasesRouter);
+// ── Маршруты API v1 ──
+const v1 = '/api/v1';
 
-// ── Обработка 404 ──
+app.use(`${v1}/auth`, authRouter);
+app.use(`${v1}/clients`, clientsRouter);
+app.use(`${v1}/orders`, ordersRouter);
+app.use(`${v1}/measurements`, measurementsRouter);
+app.use(`${v1}/designs`, designRouter);
+app.use(`${v1}/calculations`, calculatorRouter);
+app.use(`${v1}/documents`, documentsRouter);
+app.use(`${v1}/production`, productionRouter);
+app.use(`${v1}/finance`, financeRouter);
+app.use(`${v1}/portal`, portalRouter);
+app.use(`${v1}/deliveries`, deliveryRouter.delivery);
+app.use(`${v1}/installations`, deliveryRouter.installation);
+app.use(`${v1}/warranties`, warrantyRouter);
+app.use(`${v1}/analytics`, analyticsRouter);
+app.use(`${v1}/stages`, stagesRouter);
+app.use(`${v1}/costs`, costsRouter);
+app.use(`${v1}/discrepancies`, discrepanciesRouter);
+app.use(`${v1}/audit`, auditRouter);
+app.use(`${v1}/automations`, automationsRouter);
+app.use(`${v1}/changes`, changesRouter);
+app.use(`${v1}/taxes`, taxesRouter);
+app.use(`${v1}/bazis`, bazisRouter);
+app.use(`${v1}/messages`, messagesRouter);
+app.use(`${v1}/calendar`, calendarRouter);
+app.use(`${v1}/consents`, consentsRouter);
+app.use(`${v1}/purchases`, purchasesRouter);
+
+// ── 404 ──
 app.use(notFoundHandler);
 
-// ── Обработка ошибок ──
+// ── Ошибки ──
 app.use(errorHandler);
 
 const server = app.listen(config.port, () => {
-  logger.info(`🚀 Kitchen CRM backend запущен на порту ${config.port}`);
+  logger.info(`🚀 Kitchen CRM backend v1.0.0 — порт ${config.port}`);
   logger.info(`   Режим: ${config.nodeEnv}`);
+  logger.info(`   API: ${v1}`);
   logger.info(`   CORS: ${config.corsOrigin}`);
+  logger.info(`   Rate limit: 100 req / 15 min / IP`);
+  logger.info(`   Helmet: CSP + HSTS + frame-ancestors:none`);
 });
 
 export default app;

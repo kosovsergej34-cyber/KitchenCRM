@@ -37,7 +37,7 @@ export default function Login() {
           <Title level={2}>🍳 Kitchen CRM</Title>
           <Text type="secondary">Система управления мебельным бизнесом</Text>
         </div>
-        <Form onFinish={onFinish} size="large" initialValues={{ email: 'admin@kitchen-crm.ru', password: 'password123' }}>
+        <Form onFinish={onFinish} size="large">
           <Form.Item name="email" rules={[{ required: true, message: 'Введите email' }]}>
             <Input prefix={<MailOutlined />} placeholder="Email" />
           </Form.Item>
@@ -51,7 +51,7 @@ export default function Login() {
           </Form.Item>
         </Form>
         <Text type="secondary" style={{ fontSize: 12 }}>
-          Демо: admin@kitchen-crm.ru / password123
+          Доступ предоставляется владельцем системы.
         </Text>
       </Card>
     </div>

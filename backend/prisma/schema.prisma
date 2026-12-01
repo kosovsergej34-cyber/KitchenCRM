@@ -1,15 +1,13 @@
 // Prisma schema for Kitchen CRM
-// Основная БД — PostgreSQL (по спецификации).
-// Для локального запуска/демо используется SQLite через driver adapter.
-// Для переключения на PostgreSQL: установите provider = "postgresql",
-// используйте @prisma/adapter-pg и DATABASE_URL с postgresql://.
+// Целевая БД — PostgreSQL (production).
+// Для локального демо — SQLite через driver adapter (см. config/prisma.ts).
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 // ───────────────────────────── Пользователи / Auth ─────────────────────────────

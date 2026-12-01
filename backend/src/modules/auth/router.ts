@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authService } from './service.js';
 import { validateBody } from '../../middleware/validate.js';
-import { authMiddleware } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess } from '../../utils/response.js';
 import {
@@ -12,17 +12,7 @@ import {
 
 const router = Router();
 
-// POST /api/auth/register
-router.post(
-  '/register',
-  validateBody(registerSchema),
-  asyncHandler(async (req, res) => {
-    const result = await authService.register(req.body);
-    sendSuccess(res, result, 201);
-  })
-);
-
-// POST /api/auth/login
+// POST /api/v1/auth/login — публичный
 router.post(
   '/login',
   validateBody(loginSchema),
@@ -32,7 +22,7 @@ router.post(
   })
 );
 
-// POST /api/auth/refresh
+// POST /api/v1/auth/refresh — публичный
 router.post(
   '/refresh',
   validateBody(refreshTokenSchema),
@@ -42,7 +32,19 @@ router.post(
   })
 );
 
-// GET /api/auth/profile
+// Регистрация — ТОЛЬКО для владельца/админа (не публичная)
+router.post(
+  '/register',
+  authMiddleware,
+  requireRole('ADMIN'),
+  validateBody(registerSchema),
+  asyncHandler(async (req, res) => {
+    const result = await authService.register(req.body);
+    sendSuccess(res, result, 201);
+  })
+);
+
+// GET /api/v1/auth/profile — авторизованный
 router.get(
   '/profile',
   authMiddleware,

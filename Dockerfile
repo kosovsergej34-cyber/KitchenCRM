@@ -13,9 +13,10 @@ ENV NODE_ENV=production
 COPY --from=backend-build /app/node_modules ./node_modules
 COPY --from=backend-build /app/dist ./dist
 COPY --from=backend-build /app/prisma ./prisma
+COPY --from=backend-build /app/prisma.config.ts ./
 COPY --from=backend-build /app/package.json ./
 EXPOSE 4000
-CMD ["node", "dist/index.js"]
+CMD ["sh", "-c", "npx prisma db push && node dist/index.js"]
 
 # Frontend build stage
 FROM node:22-alpine AS frontend-build

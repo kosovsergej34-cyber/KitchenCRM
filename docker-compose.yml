@@ -4,30 +4,32 @@ services:
   db:
     image: postgres:15-alpine
     environment:
-      POSTGRES_DB: kitchen_crm
-      POSTGRES_USER: kitchen
-      POSTGRES_PASSWORD: kitchen
+      POSTGRES_DB: ${DB_NAME:-kitchen_crm}
+      POSTGRES_USER: ${DB_USER:-kitchen}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD required}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kitchen"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-kitchen}"]
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   minio:
     image: minio/minio:latest
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?S3_ACCESS_KEY required}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?S3_SECRET_KEY required}
     ports:
       - "9000:9000"
       - "9001:9001"
     volumes:
       - miniodata:/data
+    restart: unless-stopped
 
   backend:
     build:
@@ -36,13 +38,15 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4000
-      DATABASE_URL: postgresql://kitchen:kitchen@db:5432/kitchen_crm?schema=public
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
-      CORS_ORIGIN: http://localhost:8080
+      DATABASE_URL: postgresql://${DB_USER:-kitchen}:${DB_PASSWORD}@db:5432/${DB_NAME:-kitchen_crm}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET required}
+      JWT_ACCESS_EXPIRES: "15m"
+      JWT_REFRESH_EXPIRES: "7d"
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
       S3_ENDPOINT: http://minio:9000
-      S3_BUCKET: kitchen-crm
-      S3_ACCESS_KEY: minioadmin
-      S3_SECRET_KEY: minioadmin
+      S3_BUCKET: ${S3_BUCKET:-kitchen-crm}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
     ports:
       - "4000:4000"
     depends_on:
@@ -50,6 +54,9 @@ services:
         condition: service_healthy
       minio:
         condition: service_started
+    restart: unless-stopped
+    # Запуск миграций перед стартом
+    command: sh -c "npx prisma db push && node dist/index.js"
 
   frontend:
     build:
@@ -59,6 +66,7 @@ services:
       - "8080:80"
     depends_on:
       - backend
+    restart: unless-stopped
 
 volumes:
   pgdata:

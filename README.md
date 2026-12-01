@@ -1,170 +1,129 @@
 # Kitchen CRM
 
-Единая система управления мебельным бизнесом.
+Единая система управления мебельным бизнесом — полный цикл изготовления кухонь на заказ.
 
 ## Назначение
 
-Управление полным циклом изготовления кухонь на заказ:
-от первичной заявки до сдачи объекта и гарантийного обслуживания.
+Управление полным циклом: от первичной заявки до сдачи объекта и гарантийного обслуживания.
 
-## Основные участники
+## Технологии
 
-- Владелец бизнеса — проектирование, управление заказами и клиентами.
-- Стороннее производство — изготовление мебели.
-- Клиент — согласование проекта, документов и оплат.
+| Слой | Технология |
+|------|-----------|
+| Frontend | React 18 + TypeScript + Vite + Ant Design |
+| Backend | Node.js + Express + TypeScript |
+| Database | PostgreSQL 15 (локальный демо: SQLite) |
+| ORM | Prisma 7 |
+| API | REST `/api/v1` |
+| Auth | JWT (access 15m + refresh 7d), RBAC (8 ролей) |
+| Storage | S3-compatible |
+| Validation | Zod |
+| Tests | Vitest (49 тестов) |
+| Deployment | Docker Compose |
 
-## Основные технологии
-
-- Frontend: React + TypeScript + Vite + Ant Design.
-- Backend: Node.js + Express + TypeScript.
-- Database: PostgreSQL (локальный запуск — SQLite через Prisma driver adapter).
-- ORM: Prisma 7.
-- API: REST.
-- Storage: S3-compatible.
-- Deployment: Docker Compose.
-
-## Структура проекта
+## Структура
 
 ```
 KitchenCRM/
-├── 01_SPECIFICATION/          # Документация по всем 12 модулям
-│   ├── 00_architecture.md
-│   ├── 01_crm.md
-│   ├── 02_orders.md
-│   ├── 03_measurements.md
-│   ├── 04_design.md
-│   ├── 05_calculator.md
-│   ├── 06_documents.md
-│   ├── 07_production.md
-│   ├── 08_finance.md
-│   ├── 09_delivery.md
-│   ├── 10_portal.md
-│   ├── 11_warranty.md
-│   └── 12_analytics.md
-├── backend/                   # Node.js + Express + Prisma
-│   ├── prisma/
-│   │   ├── schema.prisma      # Полная модель данных (20+ таблиц)
-│   │   └── seed.ts            # Тестовые данные
-│   ├── src/
-│   │   ├── config/            # env, logger, prisma client
-│   │   ├── middleware/        # auth, validate, error, notFound
-│   │   ├── utils/             # response helpers, helpers
-│   │   └── modules/           # 12 доменных модулей
-│   │       ├── auth/          # JWT аутентификация (login, register, refresh)
-│   │       ├── clients/       # CRM: клиенты и обращения
-│   │       ├── orders/        # Заказы и позиции
-│   │       ├── measurements/  # Замеры и помещения
-│   │       ├── design/        # Дизайн-проекты и версии
-│   │       ├── calculator/    # Калькулятор и прейскурант
-│   │       ├── documents/     # Документы (договоры, акты, счета)
-│   │       ├── production/    # Производство и партнёры
-│   │       ├── finance/       # Платежи, счета, сводка
-│   │       ├── delivery/      # Доставка и монтаж
-│   │       ├── portal/        # Клиентский кабинет
-│   │       ├── warranty/      # Гарантия и обращения
-│   │       └── analytics/     # Аналитика и дашборд
-│   ├── prisma.config.ts
-│   └── package.json
-├── frontend/                  # React + Vite SPA
-│   ├── src/
-│   │   ├── api/               # axios client + API модули
-│   │   ├── components/        # Layout (sidebar + header)
-│   │   ├── hooks/             # useAuth (zustand store)
-│   │   ├── pages/             # Login, Dashboard, Clients, Orders
-│   │   ├── types/             # TypeScript типы
-│   │   ├── App.tsx
-│   │   └── main.tsx
-│   ├── nginx.conf             # Production nginx config
-│   └── package.json
-├── docker-compose.yml         # PostgreSQL + MinIO + backend + frontend
+├── 01_SPECIFICATION/          # 29 документов спецификации
+│   ├── TZ-05_BUSINESS_LOGIC/  # Бизнес-логика (4 файла)
+│   ├── TZ-07_BAZIS/           # Интеграция БАЗИС (4 файла)
+│   ├── TZ-07_SECURITY/        # Безопасность (4 файла)
+│   └── TZ-08_TESTING/         # Тестирование (4 файла)
+├── backend/                   # 25 модулей, 1028 строк Prisma-схемы
+├── frontend/                  # 24 страницы React
 ├── Dockerfile                 # Multi-stage build
+├── docker-compose.yml         # PostgreSQL + MinIO + backend + frontend
 └── README.md
 ```
 
-## Быстрый запуск (локально)
+## Безопасность
 
-### Предварительные требования
+- **Регистрация пользователей** — только владельцем (ADMIN). Нет публичной регистрации.
+- **Rate limiting** — 100 запросов / 15 минут / IP.
+- **Helmet** — CSP, HSTS, frame-ancestors:none.
+- **JWT** — access 15 минут + refresh 7 дней с ротацией.
+- **RBAC** — 8 ролей: Owner, Manager, Designer, Measurer, Installer, Accountant, Production, Client.
+- **Пароли** — bcrypt (10 rounds).
+- **Docker** — пароли через env variables, обязательные `DB_PASSWORD`, `JWT_SECRET`.
+- **Клиентский портал** — отдельная аутентификация, доступ только к своим заказам.
 
-- Node.js 22+
-- npm 10+
-
-### Backend
+## Запуск (production)
 
 ```bash
+# 1. Создать .env с обязательными переменными:
+cat > .env << EOF
+DB_NAME=kitchen_crm
+DB_USER=kitchen
+DB_PASSWORD=STRONG_PASSWORD_HERE
+JWT_SECRET=RANDOM_64_CHAR_STRING
+S3_ACCESS_KEY=minio_access_key
+S3_SECRET_KEY=minio_secret_key
+S3_BUCKET=kitchen-crm
+CORS_ORIGIN=https://your-domain.ru
+EOF
+
+# 2. Запустить:
+docker-compose up --build -d
+
+# 3. Создать администратора (первый запуск):
+docker-compose exec backend npx tsx prisma/seed.ts
+```
+
+## Запуск (локальная разработка)
+
+```bash
+# Backend
 cd backend
+cp .env.example .env  # отредактировать DATABASE_URL на SQLite
 npm install
 npx prisma generate
-npx prisma db push          # создаёт SQLite БД
-npx tsx prisma/seed.ts      # заполняет тестовыми данными
-npm run dev                 # запускает сервер на http://localhost:4000
-```
+npx prisma db push
+npm run dev  # http://localhost:4000/api/v1/health
 
-### Frontend
-
-```bash
+# Frontend
 cd frontend
 npm install
-npm run dev                 # запускает на http://localhost:5173
+npm run dev  # http://localhost:5173
 ```
-
-### Демо-аккаунты
-
-| Роль       | Email                    | Пароль        |
-|------------|--------------------------|---------------|
-| Админ      | admin@kitchen-crm.ru     | password123   |
-| Менеджер   | manager@kitchen-crm.ru   | password123   |
-| Дизайнер   | designer@kitchen-crm.ru  | password123   |
-| Замерщик   | measurer@kitchen-crm.ru  | password123   |
-| Монтажник  | installer@kitchen-crm.ru | password123   |
-
-## Запуск через Docker
-
-```bash
-docker-compose up --build
-```
-
-Поднимет:
-- PostgreSQL на порту 5432
-- MinIO (S3) на порту 9000
-- Backend API на порту 4000
-- Frontend на порту 8080
 
 ## API
 
-Base URL: `http://localhost:4000/api`
+Base URL: `/api/v1`
 
-| Модуль        | Базовый путь              |
-|---------------|---------------------------|
-| Auth          | /api/auth                 |
-| Clients       | /api/clients              |
-| Orders        | /api/orders               |
-| Measurements  | /api/measurements         |
-| Designs       | /api/designs              |
-| Calculator    | /api/calculations         |
-| Documents     | /api/documents            |
-| Production    | /api/production           |
-| Finance       | /api/finance              |
-| Delivery      | /api/deliveries           |
-| Installation  | /api/installations        |
-| Portal        | /api/portal               |
-| Warranty      | /api/warranties           |
-| Analytics     | /api/analytics            |
-
-Health check: `GET /api/health`
+| Модуль | Путь | Назначение |
+|--------|------|-----------|
+| Auth | /api/v1/auth | JWT login/refresh/profile |
+| Clients | /api/v1/clients | CRM |
+| Orders | /api/v1/orders | Заказы (20 статусов) |
+| Measurements | /api/v1/measurements | Замеры |
+| Designs | /api/v1/designs | Проектирование + версии |
+| Calculator | /api/v1/calculations | Калькулятор + прейскурант |
+| Documents | /api/v1/documents | Договоры, акты, счета |
+| Production | /api/v1/production | Задания + подрядчики |
+| Finance | /api/v1/finance | Платежи, счета, сводка |
+| Costs | /api/v1/costs | Себестоимость, прибыль, маржа |
+| Purchases | /api/v1/purchases | Закупки, поставщики |
+| Delivery | /api/v1/deliveries | Доставка |
+| Installation | /api/v1/installations | Монтаж |
+| Warranty | /api/v1/warranties | Гарантия |
+| Analytics | /api/v1/analytics | Дашборд, отчёты |
+| Stages | /api/v1/stages | 20 этапов заказа |
+| Discrepancies | /api/v1/discrepancies | Контроль расхождений |
+| Audit | /api/v1/audit | История действий |
+| Automations | /api/v1/automations | Правила + выполнения |
+| Changes | /api/v1/changes | Управление изменениями |
+| Taxes | /api/v1/taxes | НПД, чеки |
+| Bazis | /api/v1/bazis | БАЗИС-интеграция |
+| Messages | /api/v1/messages | Единый журнал сообщений |
+| Calendar | /api/v1/calendar | Календарь событий |
+| Consents | /api/v1/consents | Согласия на ПД |
+| Portal | /api/v1/portal | Клиентский кабинет |
 
 ## Основные направления
 
-1. CRM.
-2. Заказы.
-3. Замеры.
-4. Проектирование.
-5. Калькулятор.
-6. Документы.
-7. Производство.
-8. Финансы.
-9. Доставка и монтаж.
-10. Клиентский кабинет.
-11. Гарантия.
-12. Аналитика.
+1. CRM · 2. Заказы · 3. Замеры · 4. Проектирование · 5. Калькулятор
+6. Документы · 7. Производство · 8. Финансы · 9. Доставка и монтаж
+10. Клиентский кабинет · 11. Гарантия · 12. Аналитика
 
-Подробная документация находится в каталоге `01_SPECIFICATION`.
+Подробная документация: `01_SPECIFICATION/`
