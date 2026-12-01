@@ -1,4 +1,6 @@
 import prisma from '../../config/prisma.js';
+import { statusIndex } from '../../services/orderTransitions.js';
+import type { UserPayload } from '../../middleware/types.js';
 
 export const deliveryService = {
   // ── Доставка ──
@@ -37,22 +39,29 @@ export const deliveryService = {
   async updateDeliveryStatus(id: string, status: string) {
     const d = await prisma.delivery.findUnique({ where: { id } });
     if (!d) throw { status: 404, message: 'Доставка не найдена' };
-    const data: Record<string, unknown> = { status: status as any };
-    if (status === 'DELIVERED') {
-      data.completedAt = new Date();
-      // Переводим заказ в INSTALLATION
-      await prisma.order.update({ where: { id: d.orderId }, data: { status: 'INSTALLATION' } });
-    }
-    return prisma.delivery.update({ where: { id }, data });
+    return prisma.$transaction(async (tx) => {
+      const data: Record<string, unknown> = { status: status as any };
+      if (status === 'DELIVERED') {
+        data.completedAt = new Date();
+        // Статус заказа — только вперёд
+        const order = await tx.order.findUnique({ where: { id: d.orderId } });
+        if (order && statusIndex(order.status) < statusIndex('INSTALLATION')) {
+          await tx.order.update({ where: { id: d.orderId }, data: { status: 'INSTALLATION' } });
+        }
+      }
+      return tx.delivery.update({ where: { id }, data });
+    });
   },
 
   // ── Монтаж ──
-  async listInstallations(query: { page: number; pageSize: number; status?: string; orderId?: string }) {
+  async listInstallations(query: { page: number; pageSize: number; status?: string; orderId?: string }, actor?: UserPayload) {
     const { page, pageSize, status, orderId } = query;
     const skip = (page - 1) * pageSize;
     const where: Record<string, unknown> = {};
     if (status) where.status = status;
     if (orderId) where.orderId = orderId;
+    // Монтажник видит только свои монтажи
+    if (actor?.role === 'INSTALLER') where.teamLeadId = actor.userId;
     const [items, total] = await Promise.all([
       prisma.installation.findMany({
         where, skip, take: pageSize,
@@ -83,16 +92,31 @@ export const deliveryService = {
     });
   },
 
-  async updateInstallationStatus(id: string, status: string, notes?: string) {
+  async updateInstallationStatus(id: string, status: string, notes?: string, actor?: UserPayload) {
     const inst = await prisma.installation.findUnique({ where: { id } });
     if (!inst) throw { status: 404, message: 'Монтаж не найден' };
-    const data: Record<string, unknown> = { status: status as any };
-    if (notes) data.notes = notes;
-    if (status === 'COMPLETED') {
-      data.completedAt = new Date();
-      // Переводим заказ в COMPLETED
-      await prisma.order.update({ where: { id: inst.orderId }, data: { status: 'ACCEPTANCE' } });
+    // Монтажник меняет только свои монтажи
+    if (actor?.role === 'INSTALLER' && inst.teamLeadId !== actor.userId) {
+      throw { status: 403, message: 'Нет доступа к чужому монтажу' };
     }
-    return prisma.installation.update({ where: { id }, data });
+    return prisma.$transaction(async (tx) => {
+      const data: Record<string, unknown> = { status: status as any };
+      if (notes) data.notes = notes;
+      if (status === 'COMPLETED') {
+        data.completedAt = new Date();
+        // Статус заказа — только вперёд
+        const order = await tx.order.findUnique({ where: { id: inst.orderId } });
+        if (order && statusIndex(order.status) < statusIndex('ACCEPTANCE')) {
+          await tx.order.update({ where: { id: inst.orderId }, data: { status: 'ACCEPTANCE' } });
+        }
+      }
+      return tx.installation.update({ where: { id }, data });
+    }).then(async (updated) => {
+      if (status === 'COMPLETED') {
+        const { automationService } = await import('../../modules/automations/service.js');
+        await automationService.triggerEvent('INSTALLATION_DONE', inst.orderId).catch(() => undefined);
+      }
+      return updated;
+    });
   },
 };

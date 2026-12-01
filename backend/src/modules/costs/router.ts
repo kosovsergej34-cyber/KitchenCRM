@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { costService } from './service.js';
 import { validateBody, validateParams } from '../../middleware/validate.js';
-import { authMiddleware } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess } from '../../utils/response.js';
 import { createCostSchema, updateCostSchema } from './schemas.js';
@@ -11,6 +11,7 @@ const router = Router();
 const idParam = z.object({ id: z.string().uuid() });
 
 router.use(authMiddleware);
+router.use(requireRole('OWNER', 'ACCOUNTANT'));
 
 // GET /api/costs/:orderId — список статей себестоимости
 router.get('/:orderId', validateParams(z.object({ orderId: z.string().uuid() })), asyncHandler(async (req, res) => {
@@ -33,7 +34,7 @@ router.patch('/:id', validateParams(idParam), validateBody(updateCostSchema), as
 }));
 
 // DELETE /api/costs/:id
-router.delete('/:id', validateParams(idParam), asyncHandler(async (req, res) => {
+router.delete('/:id', requireRole('OWNER'), validateParams(idParam), asyncHandler(async (req, res) => {
   sendSuccess(res, await costService.delete(req.params.id));
 }));
 

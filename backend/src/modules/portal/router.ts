@@ -6,6 +6,7 @@ import { validateBody, validateParams } from '../../middleware/validate.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess } from '../../utils/response.js';
 import { requestCodeSchema, verifyCodeSchema, reviewDesignSchema } from './schemas.js';
+import { PORTAL_AUDIENCE } from '../../middleware/auth.js';
 import { z } from 'zod';
 
 const router = Router();
@@ -18,8 +19,14 @@ function portalAuth(req: Request, _res: Response, next: NextFunction) {
     return next({ status: 401, message: 'Не авторизован' });
   }
   try {
-    const payload = jwt.verify(header.slice(7), config.jwt.secret) as { clientId: string; role: string };
-    if (payload.role !== 'CLIENT') return next({ status: 403, message: 'Требуется вход клиента' });
+    // Принимаем ТОЛЬКО portal-токены (aud=portal). Staff-токен сюда не подойдёт.
+    const payload = jwt.verify(header.slice(7), config.jwt.secret, {
+      algorithms: ['HS256'],
+      audience: PORTAL_AUDIENCE,
+    }) as { clientId?: unknown; role?: unknown };
+    if (payload.role !== 'CLIENT' || typeof payload.clientId !== 'string' || !payload.clientId) {
+      return next({ status: 403, message: 'Требуется вход клиента' });
+    }
     req.clientId = payload.clientId;
     next();
   } catch {

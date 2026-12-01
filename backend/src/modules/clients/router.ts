@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { clientService } from './service.js';
 import { validateBody, validateQuery, validateParams } from '../../middleware/validate.js';
-import { authMiddleware } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess, sendPaginated } from '../../utils/response.js';
 import { z } from 'zod';
@@ -20,6 +20,7 @@ router.use(authMiddleware);
 // GET /api/clients
 router.get(
   '/',
+  requireRole('OWNER', 'MANAGER', 'DESIGNER', 'ACCOUNTANT'),
   validateQuery(listClientsQuerySchema),
   asyncHandler(async (req, res) => {
     const result = await clientService.list(req.query as any);
@@ -30,6 +31,7 @@ router.get(
 // GET /api/clients/:id
 router.get(
   '/:id',
+  requireRole('OWNER', 'MANAGER', 'DESIGNER', 'ACCOUNTANT'),
   validateParams(idParam),
   asyncHandler(async (req, res) => {
     const client = await clientService.getById(req.params.id);
@@ -40,6 +42,7 @@ router.get(
 // POST /api/clients
 router.post(
   '/',
+  requireRole('OWNER', 'MANAGER'),
   validateBody(createClientSchema),
   asyncHandler(async (req, res) => {
     const client = await clientService.create(req.body);
@@ -50,6 +53,7 @@ router.post(
 // PATCH /api/clients/:id
 router.patch(
   '/:id',
+  requireRole('OWNER', 'MANAGER'),
   validateParams(idParam),
   validateBody(updateClientSchema),
   asyncHandler(async (req, res) => {
@@ -61,6 +65,7 @@ router.patch(
 // DELETE /api/clients/:id (архивация)
 router.delete(
   '/:id',
+  requireRole('OWNER'),
   validateParams(idParam),
   asyncHandler(async (req, res) => {
     const client = await clientService.archive(req.params.id);
@@ -71,6 +76,7 @@ router.delete(
 // GET /api/clients/:id/interactions
 router.get(
   '/:id/interactions',
+  requireRole('OWNER', 'MANAGER', 'DESIGNER', 'ACCOUNTANT'),
   validateParams(idParam),
   asyncHandler(async (req, res) => {
     const items = await clientService.listInteractions(req.params.id);
@@ -81,6 +87,7 @@ router.get(
 // POST /api/clients/:id/interactions
 router.post(
   '/:id/interactions',
+  requireRole('OWNER', 'MANAGER'),
   validateParams(idParam),
   validateBody(createInteractionSchema),
   asyncHandler(async (req, res) => {

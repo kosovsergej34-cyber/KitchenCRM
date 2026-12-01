@@ -1,5 +1,8 @@
 import prisma from '../../config/prisma.js';
 import { generateOrderNumber } from '../../utils/helpers.js';
+import { nextSequence, yearScope } from '../../utils/counters.js';
+import { transitionOrder } from '../../services/orderTransitions.js';
+import { ORDER_STATUS_FLOW } from '../../utils/order-status.js';
 
 export const orderService = {
   async list(query: {
@@ -57,19 +60,38 @@ export const orderService = {
     const client = await prisma.client.findUnique({ where: { id: data.clientId } });
     if (!client) throw { status: 404, message: 'Клиент не найден' };
 
-    // Подсчёт существующих заказов за год для сквозной нумерации
-    const yearStart = new Date(new Date().getFullYear(), 0, 1);
-    const count = await prisma.order.count({ where: { createdAt: { gte: yearStart } } });
-    const number = generateOrderNumber(count + 1);
+    // Транзакция: атомарный номер + заказ + все 20 этапов сразу
+    return prisma.$transaction(async (tx) => {
+      const seq = await nextSequence(tx, yearScope('ORD'));
+      const number = generateOrderNumber(seq);
 
-    return prisma.order.create({
-      data: {
-        number,
-        clientId: data.clientId,
-        managerId: data.managerId || null,
-        status: 'NEW_REQUEST',
-      },
-      include: { client: true },
+      const order = await tx.order.create({
+        data: {
+          number,
+          clientId: data.clientId,
+          managerId: data.managerId || null,
+          status: 'NEW_REQUEST',
+        },
+        include: { client: true },
+      });
+
+      await tx.orderStage.createMany({
+        data: ORDER_STATUS_FLOW.map((status, idx) => ({
+          orderId: order.id,
+          status: status as any,
+          statusOrder: idx + 1,
+          isCompleted: idx === 0,
+          actualStart: idx === 0 ? new Date() : null,
+          actualEnd: idx === 0 ? new Date() : null,
+        })),
+      });
+
+      return order;
+    }).then(async (order) => {
+      // Бизнес-операция порождает событие автоматизации
+      const { automationService } = await import('../automations/service.js');
+      await automationService.triggerEvent('NEW_REQUEST', order.id).catch(() => undefined);
+      return order;
     });
   },
 
@@ -79,12 +101,17 @@ export const orderService = {
     return prisma.order.update({ where: { id }, data });
   },
 
-  async updateStatus(id: string, status: string) {
-    const order = await prisma.order.findUnique({ where: { id } });
-    if (!order) throw { status: 404, message: 'Заказ не найден' };
-    return prisma.order.update({
-      where: { id },
-      data: { status: status as any },
+  /**
+   * Смена статуса через центральную state machine.
+   * Переход назад разрешён только OWNER (ручная коррекция).
+   */
+  async updateStatus(id: string, status: string, actorRole?: string) {
+    return prisma.$transaction(async (tx) => {
+      return transitionOrder(tx, id, status, {
+        allowBackward: actorRole === 'OWNER',
+        // OWNER может принудительно скорректировать статус без предусловий
+        skipPreconditions: actorRole === 'OWNER',
+      });
     });
   },
 
@@ -114,25 +141,31 @@ export const orderService = {
     quantity: number;
     unitPrice: number;
   }) {
-    const order = await prisma.order.findUnique({ where: { id: orderId } });
-    if (!order) throw { status: 404, message: 'Заказ не найден' };
-    const item = await prisma.orderItem.create({
-      data: {
-        orderId,
-        name: data.name,
-        specification: data.specification as any,
-        quantity: data.quantity,
-        unitPrice: data.unitPrice,
-      },
+    // Атомарно: создание позиции + пересчёт суммы в одной транзакции
+    return prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({ where: { id: orderId } });
+      if (!order) throw { status: 404, message: 'Заказ не найден' };
+      const item = await tx.orderItem.create({
+        data: {
+          orderId,
+          name: data.name,
+          specification: data.specification as any,
+          quantity: data.quantity,
+          unitPrice: data.unitPrice,
+        },
+      });
+      const items = await tx.orderItem.findMany({ where: { orderId } });
+      const total = items.reduce((sum, i) => sum + Number(i.unitPrice) * i.quantity, 0);
+      await tx.order.update({ where: { id: orderId }, data: { totalAmount: total } });
+      return item;
     });
-    // Пересчёт суммы заказа
-    await this.recalcTotal(orderId);
-    return item;
   },
 
   async recalcTotal(orderId: string) {
-    const items = await prisma.orderItem.findMany({ where: { orderId } });
-    const total = items.reduce((sum, i) => sum + Number(i.unitPrice) * i.quantity, 0);
-    await prisma.order.update({ where: { id: orderId }, data: { totalAmount: total } });
+    return prisma.$transaction(async (tx) => {
+      const items = await tx.orderItem.findMany({ where: { orderId } });
+      const total = items.reduce((sum, i) => sum + Number(i.unitPrice) * i.quantity, 0);
+      await tx.order.update({ where: { id: orderId }, data: { totalAmount: total } });
+    });
   },
 };

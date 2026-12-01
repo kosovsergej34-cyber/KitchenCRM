@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { discrepancyService } from './service.js';
 import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
-import { authMiddleware } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess } from '../../utils/response.js';
 import { createDiscrepancySchema, updateDiscrepancySchema } from './schemas.js';
@@ -12,6 +12,7 @@ const idParam = z.object({ id: z.string().uuid() });
 const listQuery = z.object({ status: z.string().optional(), type: z.string().optional() });
 
 router.use(authMiddleware);
+router.use(requireRole('OWNER', 'MANAGER', 'PRODUCTION'));
 
 // GET /api/discrepancies — все расхождения (с фильтром)
 router.get('/', validateQuery(listQuery), asyncHandler(async (req, res) => {

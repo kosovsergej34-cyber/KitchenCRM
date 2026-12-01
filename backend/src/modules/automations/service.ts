@@ -1,5 +1,6 @@
 import prisma from '../../config/prisma.js';
 import { EVENTS_REQUIRING_CONFIRM } from './schemas.js';
+import { recalcPaidAmount } from '../../services/orderTransitions.js';
 
 export const automationService = {
   async listRules() {
@@ -255,13 +256,9 @@ export const automationService = {
 
       case 'UPDATE_PAYMENT_STATUS':
         if (orderId) {
-          const payments = await prisma.payment.findMany({
-            where: { orderId, status: 'COMPLETED' },
-          });
-          const total = payments.reduce((s, p) => s + Number(p.amount), 0);
-          await prisma.order.update({
-            where: { id: orderId },
-            data: { paidAmount: total },
+          // Единая функция пересчёта: поступления − возвраты (никогда не суммирует REFUND)
+          await prisma.$transaction(async (tx) => {
+            await recalcPaidAmount(tx, orderId);
           });
         }
         return { action: 'payment_status_updated' };

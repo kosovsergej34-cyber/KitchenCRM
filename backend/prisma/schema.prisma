@@ -40,6 +40,8 @@ model User {
   installationsLead   Installation[]
   refreshTokens       RefreshToken[]
   stageResponsible    OrderStage[]      @relation("StageResponsible")
+  productionPartner   ProductionPartner?
+  uploadedFiles       FileObject[]      @relation("UploadedFiles")
 
   @@map("users")
 }
@@ -194,6 +196,7 @@ model Order {
   messages        MessageLog[]     @relation("OrderMessages")
   calendarEvents  CalendarEvent[]  @relation("OrderCalendarEvents")
   purchases       PurchaseRequest[] @relation("OrderPurchases")
+  files           FileObject[]      @relation("OrderFiles")
 
   @@map("orders")
 }
@@ -316,6 +319,7 @@ model DesignProject {
 enum CalculationStatus {
   DRAFT
   FINAL
+  ARCHIVED
 }
 
 enum PriceCategory {
@@ -375,7 +379,7 @@ model Document {
   orderId   String
   order     Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
   type      DocumentType
-  number    String
+  number    String         @unique
   status    DocumentStatus @default(DRAFT)
   fileUrl   String?
   signedAt  DateTime?
@@ -394,6 +398,9 @@ model ProductionPartner {
   email        String?
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
+  // Учётная запись подрядчика (роль PRODUCTION): скоуп «только свои задания»
+  userId       String?  @unique
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   jobs ProductionJob[]
 
@@ -516,7 +523,7 @@ model Invoice {
   id        String        @id @default(uuid())
   orderId   String
   order     Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  number    String
+  number    String        @unique
   amount    Decimal      
   status    InvoiceStatus @default(ISSUED)
   dueDate   DateTime
@@ -1013,7 +1020,7 @@ model PurchaseDelivery {
   id                String         @id @default(uuid())
   purchaseRequestId String
   purchaseRequest   PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
-  number            String
+  number            String         @unique
   status            PurchaseDeliveryStatus @default(PENDING)
   receivedAt        DateTime?
   checkedAt         DateTime?
@@ -1036,6 +1043,7 @@ model PurchaseDeliveryItem {
   note            String?
   createdAt       DateTime        @default(now())
 
+  @@unique([deliveryId, purchaseItemId])
   @@map("purchase_delivery_items")
 }
 
@@ -1057,3 +1065,32 @@ model Supplier {
 }
 
 
+
+
+// ───────────────────────────── Счётчики номеров ─────────────────────────────
+
+// Атомарная выдача номеров документов/заказов (вместо count()+1)
+model DocCounter {
+  key   String @id
+  value Int    @default(0)
+
+  @@map("doc_counters")
+}
+
+// ───────────────────────────── Файлы (метаданные S3) ─────────────────────────────
+
+// Знание S3-ключа не даёт доступа: выдача signed URL проверяет
+// запись метаданных и связь файл → заказ → владелец.
+model FileObject {
+  id           String   @id @default(uuid())
+  key          String   @unique
+  orderId      String?
+  order        Order?   @relation("OrderFiles", fields: [orderId], references: [id], onDelete: Cascade)
+  uploadedById String?
+  uploadedBy   User?    @relation("UploadedFiles", fields: [uploadedById], references: [id], onDelete: SetNull)
+  contentType  String
+  size         Int
+  createdAt    DateTime @default(now())
+
+  @@map("file_objects")
+}

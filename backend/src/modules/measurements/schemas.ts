@@ -20,6 +20,7 @@ export const listMeasurementsQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   status: z.string().optional(),
   measurerId: z.string().uuid().optional(),
+  orderId: z.string().uuid().optional(),
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
 });

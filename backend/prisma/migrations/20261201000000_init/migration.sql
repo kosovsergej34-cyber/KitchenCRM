@@ -656,9 +656,6 @@ CREATE UNIQUE INDEX "users_email_key" ON "users"("email");
 CREATE UNIQUE INDEX "refresh_tokens_token_key" ON "refresh_tokens"("token");
 CREATE UNIQUE INDEX "clients_phone_key" ON "clients"("phone");
 CREATE UNIQUE INDEX "orders_number_key" ON "orders"("number");
-CREATE UNIQUE INDEX "order_stages_orderId_status_key" ON "order_stages"("orderId", "status");
-CREATE UNIQUE INDEX "bazis_material_mappings_bazisCode_key" ON "bazis_material_mappings"("bazisCode");
-CREATE UNIQUE INDEX "bazis_projects_orderId_manifestHash_key" ON "bazis_projects"("orderId", "manifestHash");
 
 -- Foreign keys
 ALTER TABLE "refresh_tokens" ADD CONSTRAINT "refresh_tokens_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;

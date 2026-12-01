@@ -46,6 +46,17 @@ router.get('/', validateQuery(listQuery), asyncHandler(async (req, res) => {
   sendSuccess(res, await bazisService.listProjects(req.query as any));
 }));
 
+// Материалы — статические маршруты ДО параметрических /:id,
+// иначе GET /bazis/mappings валидируется как uuid и возвращает 400
+// Материалы
+router.get('/mappings', asyncHandler(async (_req, res) => {
+  sendSuccess(res, await bazisService.listMappings());
+}));
+
+router.post('/mappings', requireRole('OWNER', 'MANAGER', 'DESIGNER'), validateBody(mappingSchema), asyncHandler(async (req, res) => {
+  sendSuccess(res, await bazisService.createMapping(req.body), 201);
+}));
+
 router.get('/:id', validateParams(idParam), asyncHandler(async (req, res) => {
   sendSuccess(res, await bazisService.getProject(req.params.id));
 }));
@@ -56,15 +67,6 @@ router.get('/:id/unmapped', validateParams(idParam), asyncHandler(async (req, re
 
 router.post('/import', requireRole('OWNER', 'MANAGER', 'DESIGNER'), validateBody(importSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await bazisService.import(req.body), 201);
-}));
-
-// Материалы
-router.get('/mappings', asyncHandler(async (_req, res) => {
-  sendSuccess(res, await bazisService.listMappings());
-}));
-
-router.post('/mappings', requireRole('OWNER', 'MANAGER', 'DESIGNER'), validateBody(mappingSchema), asyncHandler(async (req, res) => {
-  sendSuccess(res, await bazisService.createMapping(req.body), 201);
 }));
 
 export default router;

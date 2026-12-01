@@ -47,8 +47,15 @@ services:
       S3_BUCKET: ${S3_BUCKET:-kitchen-crm}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY}
+      # SMS-провайдер для OTP портала (smsc | log). Без провайдера portal login вернёт 503.
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
+      SMSC_LOGIN: ${SMSC_LOGIN:-}
+      SMSC_PASSWORD: ${SMSC_PASSWORD:-}
+      # Доверие X-Forwarded-For (1 — за nginx; 0 — если API доступен напрямую)
+      TRUST_PROXY: ${TRUST_PROXY:-1}
     ports:
-      - "4000:4000"
+      # Только loopback: прямой доступ к API извне ломает rate limit (подмена X-Forwarded-For)
+      - "127.0.0.1:4000:4000"
     depends_on:
       db:
         condition: service_healthy

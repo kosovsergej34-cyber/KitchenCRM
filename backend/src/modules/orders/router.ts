@@ -66,7 +66,7 @@ router.patch(
   validateParams(idParam),
   validateBody(updateOrderStatusSchema),
   asyncHandler(async (req, res) => {
-    sendSuccess(res, await orderService.updateStatus(req.params.id, req.body.status));
+    sendSuccess(res, await orderService.updateStatus(req.params.id, req.body.status, req.user?.role));
   })
 );
 
@@ -93,6 +93,7 @@ router.get(
 // POST /api/orders/:id/items
 router.post(
   '/:id/items',
+  requireRole('OWNER', 'MANAGER'),
   validateParams(idParam),
   validateBody(createOrderItemSchema),
   asyncHandler(async (req, res) => {

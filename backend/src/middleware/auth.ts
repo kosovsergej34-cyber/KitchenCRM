@@ -14,6 +14,14 @@ function unauthorized(message = 'Недействительный или ист�
   return { status: 401, message };
 }
 
+/**
+ * Audience-клеймы разделяют staff- и portal-токены, подписанные одним секретом.
+ * Staff middleware принимает ТОЛЬКО aud=staff; портал — только aud=portal.
+ * Токен без aud (старый формат) отклоняется обоими.
+ */
+export const STAFF_AUDIENCE = 'kitchen-crm:staff';
+export const PORTAL_AUDIENCE = 'kitchen-crm:portal';
+
 export function authMiddleware(req: Request, _res: Response, next: NextFunction): void {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
@@ -31,6 +39,7 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
   try {
     decoded = jwt.verify(token, config.jwt.secret, {
       algorithms: ['HS256'],
+      audience: STAFF_AUDIENCE,
     });
   } catch {
     next(unauthorized());
@@ -39,6 +48,13 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
 
   if (typeof decoded === 'string' || typeof decoded.userId !== 'string' || !decoded.userId) {
     next(unauthorized());
+    return;
+  }
+
+  // Portal-токен (role=CLIENT) никогда не должен проходить staff-аутентификацию,
+  // даже если audience подделан через повторную подпись (защита в глубину).
+  if (decoded.role === 'CLIENT' || typeof decoded.clientId === 'string') {
+    next({ status: 403, message: 'Клиентский токен не даёт доступа к внутреннему API' });
     return;
   }
 
@@ -55,6 +71,12 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
   }).then((user) => {
     if (!user || !user.isActive) {
       next(unauthorized('Пользователь не найден или доступ отключён'));
+      return;
+    }
+
+    // Deny by default: staff-API доступен только staff-ролям.
+    if ((user.role as string) === 'CLIENT') {
+      next({ status: 403, message: 'Клиентский аккаунт не имеет доступа к внутреннему API' });
       return;
     }
 

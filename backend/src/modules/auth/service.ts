@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import prisma from '../../config/prisma.js';
 import config from '../../config/env.js';
 import type { UserPayload } from '../../middleware/types.js';
+import { STAFF_AUDIENCE } from '../../middleware/auth.js';
 
 type AssignableRole = Exclude<UserPayload['role'], 'OWNER'>;
 
@@ -18,6 +19,7 @@ function signAccessToken(payload: UserPayload): string {
   return jwt.sign(payload, config.jwt.secret, {
     expiresIn: config.jwt.accessExpires as SignOptions['expiresIn'],
     algorithm: 'HS256',
+    audience: STAFF_AUDIENCE,
   });
 }
 
@@ -183,6 +185,16 @@ export const authService = {
     }
 
     return rotated;
+  },
+
+  /** Отзыв refresh-токена при выходе. Идемпотентен: уже отозванный токен не ошибка. */
+  async logout(refreshToken: string) {
+    if (typeof refreshToken !== 'string' || refreshToken.length < 32 || refreshToken.length > 256) {
+      return { revoked: 0 };
+    }
+    const tokenHash = hashRefreshToken(refreshToken);
+    const result = await prisma.refreshToken.deleteMany({ where: { token: tokenHash } });
+    return { revoked: result.count };
   },
 
   async issueTokens(user: { id: string; email: string; role: string }) {

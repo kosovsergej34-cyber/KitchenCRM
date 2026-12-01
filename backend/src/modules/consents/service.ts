@@ -24,14 +24,51 @@ export const consentService = {
     });
   },
 
-  /** Отозвать согласие */
+  /** Отозвать согласие + фактическое обезличивание ПДн */
   async withdraw(clientId: string) {
-    await prisma.consentRecord.updateMany({
-      where: { clientId, status: 'ACTIVE' },
-      data: { status: 'WITHDRAWN', withdrawnAt: new Date() },
+    const client = await prisma.client.findUnique({ where: { id: clientId } });
+    if (!client) throw { status: 404, message: 'Клиент не найден' };
+
+    // Нельзя обезличить клиента с незавершёнными заказами —
+    // данные нужны для исполнения договора (ст. 6 152-ФЗ).
+    const activeOrder = await prisma.order.findFirst({
+      where: { clientId, status: { notIn: ['CLOSING', 'WARRANTY'] } },
     });
-    // Обезличивание: в реальной системе здесь маскировка ПД
-    return { withdrawn: true, note: 'Согласие отозвано. Персональные данные подлежат обезличиванию.' };
+    if (activeOrder) {
+      await prisma.consentRecord.updateMany({
+        where: { clientId, status: 'ACTIVE' },
+        data: { status: 'WITHDRAWN', withdrawnAt: new Date() },
+      });
+      return {
+        withdrawn: true,
+        anonymized: false,
+        note: `Согласие отозвано. Обезличивание отложено: есть незавершённый заказ ${activeOrder.number}. Данные обрабатываются для исполнения договора.`,
+      };
+    }
+
+    // Транзакция: отзыв согласия + реальное обезличивание ПДн
+    await prisma.$transaction(async (tx) => {
+      await tx.consentRecord.updateMany({
+        where: { clientId, status: 'ACTIVE' },
+        data: { status: 'WITHDRAWN', withdrawnAt: new Date() },
+      });
+      const suffix = clientId.slice(0, 8);
+      await tx.client.update({
+        where: { id: clientId },
+        data: {
+          firstName: 'Удалено',
+          lastName: `(${suffix})`,
+          // phone уникален — заменяем на невалидный маркер с суффиксом id
+          phone: `del_${suffix}`,
+          email: null,
+          address: null,
+          notes: null,
+          status: 'ARCHIVED',
+        },
+      });
+    });
+
+    return { withdrawn: true, anonymized: true, note: 'Согласие отозвано, персональные данные обезличены.' };
   },
 
   /** Проверить, есть ли активное согласие */

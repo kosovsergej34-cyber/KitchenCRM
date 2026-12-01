@@ -1,5 +1,6 @@
 import prisma from '../../config/prisma.js';
 import { ORDER_STATUS_FLOW } from '../../utils/order-status.js';
+import { transitionOrder } from '../../services/orderTransitions.js';
 
 export const stageService = {
   /** Создать все 20 этапов для заказа */
@@ -54,39 +55,39 @@ export const stageService = {
     return prisma.orderStage.update({ where: { id }, data: updateData });
   },
 
-  /** Завершить этап и перейти к следующему */
+  /** Завершить этап и перейти к следующему (через state machine, в транзакции) */
   async completeStage(orderId: string, status: string) {
-    const stage = await prisma.orderStage.findUnique({
-      where: { orderId_status: { orderId, status: status as any } },
-    });
-    if (!stage) throw { status: 404, message: 'Этап не найден' };
-
-    await prisma.orderStage.update({
-      where: { id: stage.id },
-      data: { isCompleted: true, actualEnd: new Date() },
-    });
-
-    // Активируем следующий этап
-    const nextStage = await prisma.orderStage.findFirst({
-      where: { orderId, statusOrder: stage.statusOrder + 1 },
-    });
-    if (nextStage) {
-      await prisma.orderStage.update({
-        where: { id: nextStage.id },
-        data: { actualStart: new Date() },
+    return prisma.$transaction(async (tx) => {
+      const stage = await tx.orderStage.findUnique({
+        where: { orderId_status: { orderId, status: status as any } },
       });
-    }
+      if (!stage) throw { status: 404, message: 'Этап не найден' };
 
-    // Меняем статус заказа на следующий
-    const nextStatus = ORDER_STATUS_FLOW[stage.statusOrder]; // index = statusOrder, но массив 0-based
-    if (nextStatus) {
-      await prisma.order.update({
-        where: { id: orderId },
-        data: { status: nextStatus as any },
+      // Статус заказа меняется ПЕРЕД фиксацией этапа:
+      // если предусловия не выполнены — транзакция откатится целиком.
+      const nextStatus = ORDER_STATUS_FLOW[stage.statusOrder]; // index = statusOrder (0-based массив)
+      if (nextStatus) {
+        await transitionOrder(tx, orderId, nextStatus);
+      }
+
+      await tx.orderStage.update({
+        where: { id: stage.id },
+        data: { isCompleted: true, actualEnd: new Date() },
       });
-    }
 
-    return { completedStage: stage.status, nextStatus };
+      // Активируем следующий этап
+      const nextStage = await tx.orderStage.findFirst({
+        where: { orderId, statusOrder: stage.statusOrder + 1 },
+      });
+      if (nextStage) {
+        await tx.orderStage.update({
+          where: { id: nextStage.id },
+          data: { actualStart: new Date() },
+        });
+      }
+
+      return { completedStage: stage.status, nextStatus };
+    });
   },
 
   /** Прогресс по этапам (выполнено / всего) */

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { analyticsService } from './service.js';
 import { validateQuery } from '../../middleware/validate.js';
-import { authMiddleware } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess } from '../../utils/response.js';
 import { analyticsQuerySchema } from './schemas.js';
@@ -9,6 +9,7 @@ import { analyticsQuerySchema } from './schemas.js';
 const router = Router();
 
 router.use(authMiddleware);
+router.use(requireRole('OWNER', 'MANAGER', 'ACCOUNTANT'));
 
 router.get('/sales', validateQuery(analyticsQuerySchema), asyncHandler(async (req, res) => {
   const q = req.query as any;

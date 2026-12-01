@@ -61,6 +61,11 @@ export const calculatorService = {
   async updateBreakdown(id: string, breakdown: CalcLine[], margin: number) {
     const c = await prisma.calculation.findUnique({ where: { id } });
     if (!c) throw { status: 404, message: 'Расчёт не найден' };
+    // FINAL-расчёт неизменяем: для правок создаётся новая версия (create),
+    // иначе order.totalAmount разойдётся с утверждённым расчётом.
+    if (c.status === 'FINAL') {
+      throw { status: 422, message: 'FINAL-расчёт нельзя редактировать. Создайте новую версию расчёта.' };
+    }
     const total = this.computeTotal(breakdown, margin);
     return prisma.calculation.update({
       where: { id },
@@ -69,14 +74,28 @@ export const calculatorService = {
   },
 
   async finalize(id: string) {
-    const c = await prisma.calculation.findUnique({ where: { id } });
-    if (!c) throw { status: 404, message: 'Расчёт не найден' };
-    // Меняем статус заказа на CALCULATED и проставляем сумму
-    await prisma.order.update({
-      where: { id: c.orderId },
-      data: { status: 'CALC_APPROVED', totalAmount: c.totalCost },
+    // Транзакция: статус расчёта + статус/сумма заказа меняются атомарно.
+    return prisma.$transaction(async (tx) => {
+      const c = await tx.calculation.findUnique({ where: { id } });
+      if (!c) throw { status: 404, message: 'Расчёт не найден' };
+      if (c.status === 'FINAL') return c; // идемпотентность
+      if (Number(c.totalCost) <= 0) {
+        throw { status: 422, message: 'Нельзя утвердить пустой расчёт (сумма 0)' };
+      }
+
+      // Предыдущие FINAL-версии по этому заказу помечаем архивными
+      await tx.calculation.updateMany({
+        where: { orderId: c.orderId, status: 'FINAL', id: { not: id } },
+        data: { status: 'ARCHIVED' as any },
+      });
+
+      const updated = await tx.calculation.update({ where: { id }, data: { status: 'FINAL' } });
+      await tx.order.update({
+        where: { id: c.orderId },
+        data: { status: 'CALC_APPROVED', totalAmount: c.totalCost },
+      });
+      return updated;
     });
-    return prisma.calculation.update({ where: { id }, data: { status: 'FINAL' } });
   },
 
   // ── Прейскурант ──

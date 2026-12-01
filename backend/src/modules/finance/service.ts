@@ -1,5 +1,7 @@
 import prisma from '../../config/prisma.js';
 import { generateDocNumber } from '../../utils/helpers.js';
+import { nextSequence, yearScope } from '../../utils/counters.js';
+import { recalcPaidAmount } from '../../services/orderTransitions.js';
 
 export const financeService = {
   async listPayments(query: { page: number; pageSize: number; orderId?: string; status?: string; from?: string; to?: string }) {
@@ -47,37 +49,30 @@ export const financeService = {
     if (data.status) updateData.status = data.status;
     if (data.paidAt) updateData.paidAt = new Date(data.paidAt);
 
-    // Транзакционная обработка: обновление платежа + пересчёт paidAmount + смена статуса заказа
-    return prisma.$transaction(async (tx) => {
-      const updated = await tx.payment.update({ where: { id }, data: updateData });
-
-      // Пересчёт paidAmount при любом изменении статуса (COMPLETED или FAILED)
+    // Транзакционная обработка: обновление платежа + единый пересчёт оплаты.
+    // recalcPaidAmount считает net (поступления − возвраты) и продвигает
+    // статус только ВПЕРЁД из CONTRACT/PREPAYMENT — без откатов.
+    const becameCompleted = data.status === 'COMPLETED' && p.status !== 'COMPLETED' && p.type !== 'REFUND';
+    const updated = await prisma.$transaction(async (tx) => {
+      const u = await tx.payment.update({ where: { id }, data: updateData });
       if (data.status) {
-        const payments = await tx.payment.findMany({ where: { orderId: p.orderId, status: 'COMPLETED', type: { not: 'REFUND' } } });
-        const refunds = await tx.payment.findMany({ where: { orderId: p.orderId, status: 'COMPLETED', type: 'REFUND' } });
-        const paid = payments.reduce((s, pm) => s + Number(pm.amount), 0) - refunds.reduce((s, pm) => s + Number(pm.amount), 0);
-        await tx.order.update({ where: { id: p.orderId }, data: { paidAmount: Math.max(0, paid) } });
-
-        // Проверка предоплаты 50% для запуска производства
-        if (data.status === 'COMPLETED') {
-          const order = await tx.order.findUnique({ where: { id: p.orderId } });
-          if (order && Number(order.totalAmount) > 0 && paid >= Number(order.totalAmount) * 0.5) {
-            await tx.order.update({ where: { id: p.orderId }, data: { status: 'CONTRACT' } });
-          }
-        }
+        await recalcPaidAmount(tx, p.orderId);
       }
-
-      return updated;
+      return u;
     });
+
+    // Бизнес-операция порождает событие автоматизации
+    if (becameCompleted) {
+      const { automationService } = await import('../automations/service.js');
+      await automationService.triggerEvent('PREPAYMENT_RECEIVED', p.orderId).catch(() => {
+        /* сбой автоматизации не должен ломать платёж */
+      });
+    }
+    return updated;
   },
 
   async recalcPaidAmount(orderId: string) {
-    return prisma.$transaction(async (tx) => {
-      const payments = await tx.payment.findMany({ where: { orderId, status: 'COMPLETED', type: { not: 'REFUND' } } });
-      const refunds = await tx.payment.findMany({ where: { orderId, status: 'COMPLETED', type: 'REFUND' } });
-      const paid = payments.reduce((s, p) => s + Number(p.amount), 0) - refunds.reduce((s, p) => s + Number(p.amount), 0);
-      await tx.order.update({ where: { id: orderId }, data: { paidAmount: Math.max(0, paid) } });
-    });
+    return prisma.$transaction(async (tx) => recalcPaidAmount(tx, orderId));
   },
 
   // ── Счета ──
@@ -97,17 +92,19 @@ export const financeService = {
   async createInvoice(data: { orderId: string; amount: number; dueDate: string }) {
     const order = await prisma.order.findUnique({ where: { id: data.orderId } });
     if (!order) throw { status: 404, message: 'Заказ не найден' };
-    const yearStart = new Date(new Date().getFullYear(), 0, 1);
-    const seq = await prisma.invoice.count({ where: { createdAt: { gte: yearStart } } });
-    const number = generateDocNumber('INV', seq + 1);
-    return prisma.invoice.create({
-      data: {
-        orderId: data.orderId,
-        number,
-        amount: data.amount,
-        dueDate: new Date(data.dueDate),
-        status: 'ISSUED',
-      },
+    // Атомарный счётчик вместо count()+1 — параллельные запросы получают разные номера
+    return prisma.$transaction(async (tx) => {
+      const seq = await nextSequence(tx, yearScope('INV'));
+      const number = generateDocNumber('INV', seq);
+      return tx.invoice.create({
+        data: {
+          orderId: data.orderId,
+          number,
+          amount: data.amount,
+          dueDate: new Date(data.dueDate),
+          status: 'ISSUED',
+        },
+      });
     });
   },
 
@@ -119,8 +116,10 @@ export const financeService = {
     const payWhere = { status: 'COMPLETED' as const, ...(Object.keys(dateFilter).length ? { paidAt: dateFilter } : {}) };
     const orderWhere = { ...(Object.keys(dateFilter).length ? { createdAt: dateFilter } : {}) };
 
-    const [payments, orders, pendingOrders] = await Promise.all([
-      prisma.payment.aggregate({ _sum: { amount: true }, where: payWhere }),
+    const [receipts, refunds, paymentsCount, orders, pendingOrders] = await Promise.all([
+      prisma.payment.aggregate({ _sum: { amount: true }, where: { ...payWhere, type: { not: 'REFUND' } } }),
+      prisma.payment.aggregate({ _sum: { amount: true }, where: { ...payWhere, type: 'REFUND' } }),
+      prisma.payment.count({ where: payWhere }),
       prisma.order.aggregate({ _sum: { totalAmount: true }, _count: true, where: orderWhere }),
       prisma.order.findMany({
         where: { status: { notIn: ['CLOSING', 'ACCEPTANCE', 'WARRANTY'] } },
@@ -131,8 +130,14 @@ export const financeService = {
       (sum, o) => sum + Math.max(0, Number(o.totalAmount) - Number(o.paidAmount)),
       0
     );
+    const totalReceipts = Number(receipts._sum?.amount || 0);
+    const totalRefunds = Number(refunds._sum?.amount || 0);
     return {
-      totalPayments: payments._sum?.amount || 0,
+      // Поступления, возвраты и net-итог — раздельно
+      totalReceipts,
+      totalRefunds,
+      totalPayments: Math.round((totalReceipts - totalRefunds) * 100) / 100,
+      paymentsCount,
       totalOrdersAmount: orders._sum?.totalAmount || 0,
       ordersCount: orders._count,
       debtorsAmount: Math.round(debtors * 100) / 100,

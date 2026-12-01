@@ -1,5 +1,6 @@
 import prisma from '../../config/prisma.js';
 import { generateDocNumber } from '../../utils/helpers.js';
+import { nextSequence, yearScope } from '../../utils/counters.js';
 
 export const purchaseService = {
   async list(query: { page: number; pageSize: number; status?: string; orderId?: string; supplierId?: string }) {
@@ -44,12 +45,11 @@ export const purchaseService = {
     notes?: string;
     items: { name: string; materialCode?: string; quantity: number; unit: string; unitPrice: number; notes?: string }[];
   }) {
-    const yearStart = new Date(new Date().getFullYear(), 0, 1);
-    const seq = await prisma.purchaseRequest.count({ where: { createdAt: { gte: yearStart } } });
-    const number = generateDocNumber('PUR', seq + 1);
     const total = data.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
 
     return prisma.$transaction(async (tx) => {
+      const seq = await nextSequence(tx, yearScope('PUR'));
+      const number = generateDocNumber('PUR', seq);
       return tx.purchaseRequest.create({
         data: {
           number,
@@ -86,6 +86,20 @@ export const purchaseService = {
 
   /** Создать поступление со строками — транзакционно */
   async addDelivery(purchaseRequestId: string, items: { purchaseItemId: string; receivedQuantity: number; note?: string }[], notes?: string) {
+    // Агрегируем дубли: две строки с одним purchaseItemId складываются,
+    // иначе проверка количества обходится по частям.
+    const aggregated = new Map<string, { purchaseItemId: string; receivedQuantity: number; note?: string }>();
+    for (const item of items) {
+      const existing = aggregated.get(item.purchaseItemId);
+      if (existing) {
+        existing.receivedQuantity += item.receivedQuantity;
+        if (item.note) existing.note = existing.note ? `${existing.note}; ${item.note}` : item.note;
+      } else {
+        aggregated.set(item.purchaseItemId, { ...item });
+      }
+    }
+    const lines = [...aggregated.values()];
+
     return prisma.$transaction(async (tx) => {
       const p = await tx.purchaseRequest.findUnique({
         where: { id: purchaseRequestId },
@@ -98,23 +112,16 @@ export const purchaseService = {
         throw { status: 400, message: 'Поставщик не назначен. Назначьте поставщика перед приёмкой.' };
       }
 
-      // Проверка: суммарное поступление не превышает заказанное количество
-      for (const item of items) {
+      // Предварительная проверка принадлежности позиций заявке
+      for (const item of lines) {
         const pi = p.items.find((i) => i.id === item.purchaseItemId);
         if (!pi) throw { status: 400, message: `Позиция ${item.purchaseItemId} не найдена в заявке` };
-        const alreadyReceived = Number(pi.receivedQuantity);
-        if (alreadyReceived + item.receivedQuantity > Number(pi.quantity)) {
-          throw {
-            status: 400,
-            message: `Превышение количества: позиция "${pi.name}", заказано ${pi.quantity}, уже получено ${alreadyReceived}, поступление ${item.receivedQuantity}`,
-          };
-        }
       }
 
-      const seq = await tx.purchaseDelivery.count({ where: { purchaseRequestId } });
-      const number = `${p.number}-D${seq + 1}`;
+      const seq = await nextSequence(tx, `PURDEL-${purchaseRequestId}`);
+      const number = `${p.number}-D${seq}`;
 
-      // Создаём поступление со строками
+      // Создаём поступление со строками (уникальность (deliveryId, purchaseItemId) — на уровне БД)
       const delivery = await tx.purchaseDelivery.create({
         data: {
           purchaseRequestId,
@@ -123,7 +130,7 @@ export const purchaseService = {
           status: 'RECEIVED',
           receivedAt: new Date(),
           items: {
-            create: items.map((item) => ({
+            create: lines.map((item) => ({
               purchaseItemId: item.purchaseItemId,
               receivedQuantity: item.receivedQuantity,
               note: item.note || null,
@@ -133,18 +140,25 @@ export const purchaseService = {
         include: { items: true },
       });
 
-      // Обновляем receivedQuantity по каждой позиции
-      for (const item of items) {
-        const pi = p.items.find((i) => i.id === item.purchaseItemId)!;
-        const newReceived = Number(pi.receivedQuantity) + item.receivedQuantity;
+      // Атомарные инкременты receivedQuantity
+      for (const item of lines) {
         await tx.purchaseItem.update({
           where: { id: item.purchaseItemId },
-          data: { receivedQuantity: newReceived },
+          data: { receivedQuantity: { increment: item.receivedQuantity } },
         });
       }
 
-      // Проверяем: все ли позиции полностью получены
+      // Пост-проверка ПОСЛЕ инкрементов: при гонке двух параллельных приёмок
+      // одна увидит суммарное превышение и откатит транзакцию целиком.
       const refreshedItems = await tx.purchaseItem.findMany({ where: { purchaseRequestId } });
+      for (const ri of refreshedItems) {
+        if (Number(ri.receivedQuantity) > Number(ri.quantity)) {
+          throw {
+            status: 400,
+            message: `Превышение количества: позиция "${ri.name}", заказано ${ri.quantity}, итого получено ${ri.receivedQuantity}`,
+          };
+        }
+      }
       const allReceived = refreshedItems.every((i) => Number(i.receivedQuantity) >= Number(i.quantity));
       const partiallyReceived = refreshedItems.some((i) => Number(i.receivedQuantity) > 0) && !allReceived;
 

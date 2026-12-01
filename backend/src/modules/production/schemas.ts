@@ -16,6 +16,7 @@ export const listJobsQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   status: z.string().optional(),
   partnerId: z.string().uuid().optional(),
+  orderId: z.string().uuid().optional(),
 });
 
 export const createPartnerSchema = z.object({
@@ -23,6 +24,8 @@ export const createPartnerSchema = z.object({
   contactPerson: z.string().min(1),
   phone: z.string().min(1),
   email: z.string().email().optional().or(z.literal('')),
+  // Учётная запись подрядчика (роль PRODUCTION) для скоупа «только свои задания»
+  userId: z.string().uuid().optional(),
 });
 
 export const updatePartnerSchema = createPartnerSchema.partial();

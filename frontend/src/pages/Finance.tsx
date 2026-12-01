@@ -64,6 +64,16 @@ export default function Finance() {
     onError: (err: any) => message.error(err.response?.data?.message || 'Ошибка'),
   });
 
+  const confirmMutation = useMutation({
+    mutationFn: (id: string) => financeApi.updatePayment(id, { status: 'COMPLETED', paidAt: new Date().toISOString() }),
+    onSuccess: () => {
+      message.success('Платёж подтверждён — оплата по заказу пересчитана');
+      queryClient.invalidateQueries({ queryKey: ['payments'] });
+      queryClient.invalidateQueries({ queryKey: ['finance-summary'] });
+    },
+    onError: (err: any) => message.error(err.response?.data?.message || 'Ошибка'),
+  });
+
   const invMutation = useMutation({
     mutationFn: (v: any) => financeApi.createInvoice({
       orderId: v.orderId,
@@ -99,9 +109,10 @@ export default function Finance() {
       </Space>
 
       <Row gutter={16} style={{ marginBottom: 16 }}>
-        <Col span={8}><Card><Statistic title="Поступления" value={fmtMoney(summary?.totalPayments || 0)} valueStyle={{ color: '#52c41a' }} /></Card></Col>
-        <Col span={8}><Card><Statistic title="Платежей" value={summary?.paymentsCount || 0} /></Card></Col>
-        <Col span={8}><Card><Statistic title="Дебиторка" value={fmtMoney(summary?.debtorsAmount || 0)} valueStyle={{ color: '#cf1322' }} /></Card></Col>
+        <Col span={6}><Card><Statistic title="Поступления" value={fmtMoney(summary?.totalReceipts || 0)} valueStyle={{ color: '#52c41a' }} /></Card></Col>
+        <Col span={6}><Card><Statistic title="Возвраты" value={fmtMoney(summary?.totalRefunds || 0)} valueStyle={{ color: '#faad14' }} /></Card></Col>
+        <Col span={6}><Card><Statistic title="Платежей" value={summary?.paymentsCount || 0} /></Card></Col>
+        <Col span={6}><Card><Statistic title="Дебиторка" value={fmtMoney(summary?.debtorsAmount || 0)} valueStyle={{ color: '#cf1322' }} /></Card></Col>
       </Row>
 
       <Tabs items={[
@@ -124,6 +135,14 @@ export default function Finance() {
                   { title: 'Способ', dataIndex: 'method', key: 'method', render: (v: string) => METHOD_LABELS[v] || v },
                   { title: 'Статус', dataIndex: 'status', key: 'status', render: (v: string) => <Tag color={STATUS_COLORS[v]}>{STATUS_LABELS[v] || v}</Tag> },
                   { title: 'Дата', dataIndex: 'paidAt', key: 'paidAt', render: (v: string) => v ? new Date(v).toLocaleDateString('ru-RU') : '—' },
+                  {
+                    title: 'Действия', key: 'actions',
+                    render: (_: any, r: any) => r.status === 'PENDING' ? (
+                      <Button size="small" type="primary" loading={confirmMutation.isPending} onClick={() => confirmMutation.mutate(r.id)}>
+                        Подтвердить
+                      </Button>
+                    ) : null,
+                  },
                 ]}
               />
             </Card>

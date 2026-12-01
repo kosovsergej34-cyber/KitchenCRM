@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { auditService } from './service.js';
 import { validateParams, validateQuery } from '../../middleware/validate.js';
-import { authMiddleware } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { asyncHandler } from '../../middleware/error.js';
 import { sendSuccess, sendPaginated } from '../../utils/response.js';
 
@@ -16,6 +16,7 @@ const listQuery = z.object({
 });
 
 router.use(authMiddleware);
+router.use(requireRole('OWNER'));
 
 // GET /api/audit — весь журнал
 router.get('/', validateQuery(listQuery), asyncHandler(async (req, res) => {

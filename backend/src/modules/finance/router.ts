@@ -24,17 +24,21 @@ const listInvoicesQuery = z.object({
 
 router.use(authMiddleware);
 
+// Матрица ACCESS_CONTROL: финансы — только OWNER (R/W/D) и ACCOUNTANT (R/W).
+// MANAGER доступа к финансам не имеет. Удаление платежей запрещено всем.
+router.use(requireRole('OWNER', 'ACCOUNTANT'));
+
 // ── Платежи ──
 router.get('/payments', validateQuery(listPaymentsQuerySchema), asyncHandler(async (req, res) => {
   const r = await financeService.listPayments(req.query as any);
   sendPaginated(res, r.items, r.total, r.page, r.pageSize);
 }));
 
-router.post('/payments', requireRole('OWNER', 'MANAGER', 'ACCOUNTANT'), validateBody(createPaymentSchema), asyncHandler(async (req, res) => {
+router.post('/payments', validateBody(createPaymentSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await financeService.createPayment(req.body), 201);
 }));
 
-router.patch('/payments/:id', requireRole('OWNER', 'MANAGER', 'ACCOUNTANT'), validateParams(idParam), validateBody(updatePaymentSchema), asyncHandler(async (req, res) => {
+router.patch('/payments/:id', validateParams(idParam), validateBody(updatePaymentSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await financeService.updatePayment(req.params.id, req.body));
 }));
 
@@ -44,7 +48,7 @@ router.get('/invoices', validateQuery(listInvoicesQuery), asyncHandler(async (re
   sendPaginated(res, r.items, r.total, r.page, r.pageSize);
 }));
 
-router.post('/invoices', requireRole('OWNER', 'MANAGER', 'ACCOUNTANT'), validateBody(createInvoiceSchema), asyncHandler(async (req, res) => {
+router.post('/invoices', validateBody(createInvoiceSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await financeService.createInvoice(req.body), 201);
 }));
 

@@ -151,6 +151,22 @@ async function main() {
     data: { name: 'Мебельная фабрика «Дом»', contactPerson: 'Виктор Лебедев', phone: '+74951234567' },
   });
 
+  // ── Счётчики номеров ──
+  // Выравниваем атомарные счётчики с созданными демо-данными,
+  // иначе первый новый заказ получит конфликтующий номер KC-2026-0001.
+  const year = new Date().getFullYear();
+  const counters: Array<{ key: string; value: number }> = [
+    { key: `ORD-${year}`, value: 2 }, // KC-...-0001, 0002 заняты
+    { key: `DOG-${year}`, value: 1 }, // DOG-...-00001 занят
+  ];
+  for (const c of counters) {
+    await prisma.docCounter.upsert({
+      where: { key: c.key },
+      update: { value: { set: Math.max(c.value, 0) } },
+      create: c,
+    });
+  }
+
   logger.info('✅ Сидирование завершено');
 }
 

@@ -71,6 +71,10 @@ export const financeApi = {
     const res = await api.post('/finance/invoices', data);
     return res.data.data;
   },
+  async updatePayment(id: string, data: { status?: string; paidAt?: string }) {
+    const res = await api.patch(`/finance/payments/${id}`, data);
+    return res.data.data;
+  },
 };
 
 export const measurementApi = {

@@ -39,8 +39,11 @@ import { startAutomationScheduler, startOtpCleanup } from './services/scheduler.
 
 const app = express();
 
-// Trust proxy — корректный IP за Nginx (для rate limiter)
-app.set('trust proxy', 1);
+// Trust proxy — корректный IP за Nginx (для rate limiter).
+// TRUST_PROXY=0 отключает доверие к X-Forwarded-For (если API доступен напрямую).
+// Порт backend в docker-compose привязан к 127.0.0.1 — внешний трафик идёт только через Nginx.
+const trustProxy = process.env.TRUST_PROXY ?? '1';
+app.set('trust proxy', trustProxy === '0' ? false : Number.isNaN(Number(trustProxy)) ? trustProxy : Number(trustProxy));
 
 // ── Безопасность ──
 app.use(helmet({

@@ -1,14 +1,19 @@
-import jwt from 'jsonwebtoken';
+import jwt, { type SignOptions } from 'jsonwebtoken';
+import crypto from 'crypto';
 import prisma from '../../config/prisma.js';
 import config from '../../config/env.js';
 import { normalizePhone } from '../../utils/helpers.js';
+import { PORTAL_AUDIENCE } from '../../middleware/auth.js';
+import { statusIndex } from '../../services/orderTransitions.js';
+import { sendSms } from '../../services/smsService.js';
 
 const CODE_TTL_MINUTES = 5;
 const MAX_ATTEMPTS = 3;
 
 function generateCode(): string {
   if (!config.isProd) return '123456';
-  return String(Math.floor(100000 + Math.random() * 900000));
+  // Криптографический генератор вместо Math.random()
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 export const portalService = {
@@ -34,8 +39,17 @@ export const portalService = {
       data: { phone: normalized, code, expiresAt },
     });
 
-    // В production: отправка SMS через провайдера
-    // В dev: возвращаем код в ответе
+    // Production: sent=true только если SMS-провайдер принял сообщение.
+    // Dev: код возвращается в ответе для ручного тестирования.
+    if (config.isProd) {
+      const delivery = await sendSms(normalized, `Код входа Kitchen CRM: ${code}. Действует ${CODE_TTL_MINUTES} мин.`);
+      if (!delivery.accepted) {
+        // Код не доставлен — инвалидируем, чтобы не оставлять «мёртвый» активный OTP
+        await prisma.otpCode.updateMany({ where: { phone: normalized, used: false }, data: { used: true } });
+        throw { status: 503, message: 'Не удалось отправить SMS. Попробуйте позже.' };
+      }
+    }
+
     return {
       sent: true,
       demoCode: config.isDev ? code : undefined,
@@ -60,23 +74,37 @@ export const portalService = {
       throw { status: 401, message: 'Срок действия кода истёк' };
     }
 
-    // Защита от перебора
-    await prisma.otpCode.update({
-      where: { id: otp.id },
-      data: { attempts: otp.attempts + 1 },
-    });
+    const codeMatches = crypto.timingSafeEqual(
+      Buffer.from(otp.code.padEnd(16)),
+      Buffer.from(String(code).slice(0, 16).padEnd(16))
+    );
 
-    if (otp.attempts + 1 > MAX_ATTEMPTS) {
-      await prisma.otpCode.update({ where: { id: otp.id }, data: { used: true } });
-      throw { status: 429, message: 'Слишком много попыток. Запросите новый код.' };
-    }
-
-    if (otp.code !== code) {
+    if (codeMatches) {
+      // Атомарное потребление: ровно один конкурентный запрос сможет
+      // пометить код использованным (условный UPDATE used=false AND attempts<MAX).
+      const consumed = await prisma.otpCode.updateMany({
+        where: { id: otp.id, used: false, attempts: { lt: MAX_ATTEMPTS } },
+        data: { used: true, attempts: { increment: 1 } },
+      });
+      if (consumed.count !== 1) {
+        throw { status: 401, message: 'Код уже использован или истёк' };
+      }
+    } else {
+      // Неверный код: атомарный инкремент попыток; при исчерпании — инвалидация
+      const counted = await prisma.otpCode.updateMany({
+        where: { id: otp.id, used: false, attempts: { lt: MAX_ATTEMPTS } },
+        data: { attempts: { increment: 1 } },
+      });
+      if (counted.count !== 1) {
+        throw { status: 429, message: 'Слишком много попыток. Запросите новый код.' };
+      }
+      const fresh = await prisma.otpCode.findUnique({ where: { id: otp.id } });
+      if (fresh && fresh.attempts >= MAX_ATTEMPTS) {
+        await prisma.otpCode.update({ where: { id: otp.id }, data: { used: true } });
+        throw { status: 429, message: 'Слишком много попыток. Запросите новый код.' };
+      }
       throw { status: 401, message: 'Неверный код' };
     }
-
-    // Код верный — помечаем использованным
-    await prisma.otpCode.update({ where: { id: otp.id }, data: { used: true } });
 
     const client = await prisma.client.findFirst({ where: { phone: normalized } });
     if (!client) throw { status: 404, message: 'Клиент не найден' };
@@ -84,7 +112,11 @@ export const portalService = {
     const token = jwt.sign(
       { clientId: client.id, role: 'CLIENT' },
       config.jwt.secret,
-      { expiresIn: '7d' as any }
+      {
+        expiresIn: '7d' as SignOptions['expiresIn'],
+        algorithm: 'HS256',
+        audience: PORTAL_AUDIENCE,
+      }
     );
 
     return {
@@ -118,11 +150,17 @@ export const portalService = {
     if (!design) throw { status: 404, message: 'Проект не найден' };
     if (design.order.clientId !== clientId) throw { status: 403, message: 'Нет доступа' };
     if (design.status !== 'REVIEW') throw { status: 400, message: 'Проект не на согласовании' };
-    const updated = await prisma.designProject.update({ where: { id: designId }, data: { status: action as any } });
-    if (action === 'APPROVED') {
-      await prisma.order.update({ where: { id: design.orderId }, data: { status: 'DESIGN_REVIEW' } });
-    }
-    return updated;
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.designProject.update({ where: { id: designId }, data: { status: action as any } });
+      if (action === 'APPROVED') {
+        // Статус заказа — только вперёд
+        const order = await tx.order.findUnique({ where: { id: design.orderId } });
+        if (order && statusIndex(order.status) < statusIndex('DESIGN_REVIEW')) {
+          await tx.order.update({ where: { id: design.orderId }, data: { status: 'DESIGN_REVIEW' } });
+        }
+      }
+      return updated;
+    });
   },
 
   async getDocuments(clientId: string, orderId: string) {

@@ -32,6 +32,16 @@ router.post(
   })
 );
 
+// POST /api/v1/auth/logout — отзывает refresh-токен на сервере
+router.post(
+  '/logout',
+  validateBody(refreshTokenSchema),
+  asyncHandler(async (req, res) => {
+    await authService.logout(req.body.refreshToken);
+    sendSuccess(res, { loggedOut: true });
+  })
+);
+
 // Регистрация — ТОЛЬКО для владельца/админа (не публичная)
 router.post(
   '/register',

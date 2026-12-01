@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Card, Form, Input, Button, Typography, App, Steps, Spin } from 'antd';
 import { PhoneOutlined, LockOutlined } from '@ant-design/icons';
-import api from '../api/client';
+import portalApi from '../api/portal';
 import { useNavigate } from 'react-router-dom';
 
 const { Title, Text } = Typography;
@@ -18,9 +18,10 @@ export default function Portal() {
   const requestCode = async (p: string) => {
     setLoading(true);
     try {
-      await api.post('/portal/auth/request-code', { phone: p });
+      const { data } = await portalApi.post('/auth/request-code', { phone: p });
       setStep(1);
-      message.info('Код отправлен. Для демо используйте: 123456');
+      const demoCode = data?.data?.demoCode;
+      message.info(demoCode ? `Код отправлен. Демо-код: ${demoCode}` : 'Код отправлен по SMS');
     } catch (err: any) {
       message.error(err.response?.data?.message || 'Клиент не найден');
     } finally {
@@ -31,10 +32,10 @@ export default function Portal() {
   const verifyCode = async (values: { code: string }) => {
     setLoading(true);
     try {
-      const { data: authData } = await api.post('/portal/auth/verify', { phone, code: values.code });
+      const { data: authData } = await portalApi.post('/auth/verify', { phone, code: values.code });
       localStorage.setItem('portalToken', authData.data.token);
       setClientName(`${authData.data.client.firstName} ${authData.data.client.lastName}`);
-      const { data: ordersData } = await api.get('/portal/orders', {
+      const { data: ordersData } = await portalApi.get('/orders', {
         headers: { Authorization: `Bearer ${authData.data.token}` },
       });
       setOrders(ordersData.data || []);

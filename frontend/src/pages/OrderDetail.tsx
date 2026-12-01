@@ -72,7 +72,7 @@ export default function OrderDetail() {
 
   const { data: productionJobs } = useQuery({
     queryKey: ['order-production', id],
-    queryFn: async () => { const { data } = await api.get('/production/jobs', { params: { pageSize: 10 } }); return data.data?.filter((j: any) => j.order?.id === id) || []; },
+    queryFn: async () => { const { data } = await api.get('/production/jobs', { params: { orderId: id, pageSize: 50 } }); return data.data || []; },
     enabled: !!id,
   });
 

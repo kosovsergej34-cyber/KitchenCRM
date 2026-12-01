@@ -19,13 +19,13 @@ const idParam = z.object({ id: z.string().uuid() });
 router.use(authMiddleware);
 
 // ── Задания ──
-router.get('/jobs', validateQuery(listJobsQuerySchema), asyncHandler(async (req, res) => {
-  const r = await productionService.listJobs(req.query as any);
+router.get('/jobs', requireRole('OWNER', 'MANAGER', 'DESIGNER', 'ACCOUNTANT', 'PRODUCTION'), validateQuery(listJobsQuerySchema), asyncHandler(async (req, res) => {
+  const r = await productionService.listJobs(req.query as any, req.user);
   sendPaginated(res, r.items, r.total, r.page, r.pageSize);
 }));
 
-router.get('/jobs/:id', validateParams(idParam), asyncHandler(async (req, res) => {
-  sendSuccess(res, await productionService.getJob(req.params.id));
+router.get('/jobs/:id', requireRole('OWNER', 'MANAGER', 'DESIGNER', 'ACCOUNTANT', 'PRODUCTION'), validateParams(idParam), asyncHandler(async (req, res) => {
+  sendSuccess(res, await productionService.getJob(req.params.id, req.user));
 }));
 
 router.post('/jobs', requireRole('OWNER', 'MANAGER'), validateBody(createProductionJobSchema), asyncHandler(async (req, res) => {
@@ -33,11 +33,11 @@ router.post('/jobs', requireRole('OWNER', 'MANAGER'), validateBody(createProduct
 }));
 
 router.patch('/jobs/:id/status', requireRole('OWNER', 'MANAGER', 'PRODUCTION'), validateParams(idParam), validateBody(updateJobStatusSchema), asyncHandler(async (req, res) => {
-  sendSuccess(res, await productionService.updateJobStatus(req.params.id, req.body.status));
+  sendSuccess(res, await productionService.updateJobStatus(req.params.id, req.body.status, req.user));
 }));
 
 // ── Партнёры ──
-router.get('/partners', asyncHandler(async (_req, res) => {
+router.get('/partners', requireRole('OWNER', 'MANAGER', 'DESIGNER', 'ACCOUNTANT'), asyncHandler(async (_req, res) => {
   sendSuccess(res, await productionService.listPartners());
 }));
 
