@@ -57,6 +57,18 @@ router.post(
   })
 );
 
+// GET /api/v1/auth/users — справочник сотрудников для форм
+// (выбор замерщика/бригадира/менеджера). Только staff с правом записи.
+router.get(
+  '/users',
+  authMiddleware,
+  requireRole('OWNER', 'MANAGER', 'DESIGNER'),
+  asyncHandler(async (req, res) => {
+    const role = typeof req.query.role === 'string' ? req.query.role : undefined;
+    sendSuccess(res, await authService.listUsers(role));
+  })
+);
+
 // GET /api/v1/auth/profile — авторизованный
 router.get(
   '/profile',

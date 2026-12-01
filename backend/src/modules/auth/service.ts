@@ -217,6 +217,17 @@ export const authService = {
     };
   },
 
+  /** Справочник активных сотрудников (для селектов в формах) */
+  async listUsers(role?: string) {
+    const where: Record<string, unknown> = { isActive: true };
+    if (role) where.role = role;
+    return prisma.user.findMany({
+      where,
+      select: { id: true, firstName: true, lastName: true, role: true, email: true },
+      orderBy: [{ role: 'asc' }, { lastName: 'asc' }],
+    });
+  },
+
   async getProfile(userId: string) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
