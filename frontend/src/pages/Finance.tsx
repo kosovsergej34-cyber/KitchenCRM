@@ -58,6 +58,7 @@ export default function Finance() {
       message.success('Платёж создан');
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['finance-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-finance-summary'] });
       setPayModalOpen(false);
       payForm.resetFields();
     },
@@ -70,6 +71,8 @@ export default function Finance() {
       message.success('Платёж подтверждён — оплата по заказу пересчитана');
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['finance-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-finance-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-orders'] });
     },
     onError: (err: any) => message.error(err.response?.data?.message || 'Ошибка'),
   });
