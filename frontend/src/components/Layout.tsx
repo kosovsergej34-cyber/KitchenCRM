@@ -1,4 +1,4 @@
-import { Layout as AntLayout, Menu, Avatar, Dropdown, Space, Typography, Button } from 'antd';
+import { Layout as AntLayout, Menu, Avatar, Dropdown, Space, Button } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   AppstoreOutlined,
