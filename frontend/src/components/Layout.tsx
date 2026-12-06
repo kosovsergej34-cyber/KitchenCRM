@@ -170,7 +170,7 @@ export default function Layout() {
           onClick={({ key }) => navigateTo(String(key))}
         />
       </Drawer>
-      <Sider breakpoint="lg" collapsedWidth="0" width={252} theme="light" className="app-sidebar">
+      <Sider breakpoint="md" collapsedWidth="0" width={252} theme="light" className="app-sidebar">
         <div className="app-brand">
           <div className="app-brand-mark"><AppstoreOutlined /></div>
           <div className="app-brand-copy">
