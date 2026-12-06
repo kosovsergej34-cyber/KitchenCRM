@@ -1070,6 +1070,167 @@ textarea {
   padding: 20px 0 10px;
 }
 
+/* Календарь и контроль задач */
+.calendar-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.calendar-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.calendar-page-header .ant-typography {
+  margin: 0;
+}
+
+.calendar-page-header .ant-typography-secondary {
+  display: inline-block;
+  margin-top: 6px;
+  color: #8d9990;
+  font-size: 12px;
+}
+
+.calendar-main-card .ant-card-body {
+  padding: 8px 18px 18px;
+}
+
+.calendar-main-card .ant-picker-calendar-full .ant-picker-panel {
+  border-top: 0;
+}
+
+.calendar-cell-events {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+.calendar-cell-event {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.calendar-cell-event .ant-badge {
+  flex: 0 0 auto;
+  line-height: 1;
+}
+
+.calendar-cell-event > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  color: #657369;
+  font-size: 10px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-cell-events > small {
+  color: #98a39a;
+  font-size: 9px;
+}
+
+.calendar-day-card .ant-card-head {
+  min-height: 66px;
+}
+
+.calendar-day-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.calendar-day-heading strong {
+  color: #35463a;
+  font-size: 14px;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+
+.calendar-day-heading span {
+  color: #96a198;
+  font-size: 10px;
+  font-weight: 400;
+  text-transform: capitalize;
+}
+
+.calendar-events-list .ant-list-item {
+  align-items: flex-start;
+  gap: 8px;
+  padding: 13px 0;
+  border-bottom-color: #eef1ed;
+}
+
+.calendar-events-list .ant-list-item-action {
+  margin-inline-start: 4px;
+}
+
+.calendar-events-list .ant-list-item-action > li {
+  padding: 0;
+}
+
+.calendar-event-content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.calendar-event-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.calendar-event-meta .ant-tag {
+  margin: 0;
+  border-radius: 6px;
+  font-size: 9px;
+}
+
+.calendar-event-meta > span {
+  color: #8e9a91;
+  font-size: 10px;
+}
+
+.calendar-event-content > strong {
+  color: #45554a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.calendar-event-content > small {
+  color: #9aa49c;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.calendar-event-content.is-completed > strong {
+  color: #a0aaa2;
+  text-decoration: line-through;
+}
+
+.calendar-list-loading {
+  padding: 20px 0;
+  color: #98a39a;
+  font-size: 12px;
+  text-align: center;
+}
+
+.calendar-page .ant-empty {
+  padding: 20px 0 10px;
+}
+
 /* Адаптация */
 @media (max-width: 991px) {
   .mobile-menu-trigger {
@@ -1090,6 +1251,38 @@ textarea {
 }
 
 @media (max-width: 768px) {
+  .calendar-page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .calendar-page-header > .ant-btn {
+    width: 100%;
+  }
+
+  .calendar-main-card .ant-card-body {
+    padding: 4px 8px 10px;
+  }
+
+  .calendar-main-card .ant-picker-calendar-full .ant-picker-content th {
+    padding: 4px 0;
+    font-size: 10px;
+  }
+
+  .calendar-cell-event > span:last-child {
+    font-size: 9px;
+  }
+
+  .calendar-events-list .ant-list-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .calendar-events-list .ant-list-item-action {
+    margin: 8px 0 0;
+    text-align: left;
+  }
+
   .app-header {
     height: 68px;
     padding: 0 17px !important;
