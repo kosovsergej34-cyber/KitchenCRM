@@ -1,12 +1,50 @@
+import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { Card, Descriptions, Tag, Button, Spin, Typography, Tabs, Table, Timeline, Space, Empty, Statistic, Row, Col, Progress } from 'antd';
-import { ArrowLeftOutlined } from '@ant-design/icons';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  App,
+  Card,
+  Descriptions,
+  Tag,
+  Button,
+  Spin,
+  Typography,
+  Tabs,
+  Table,
+  Timeline,
+  Space,
+  Empty,
+  Statistic,
+  Row,
+  Col,
+  Progress,
+  Modal,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  Popconfirm,
+} from 'antd';
+import { ArrowLeftOutlined, PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import api from '../api/client';
 import { ordersApi } from '../api';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, ORDER_STATUS_FLOW, type OrderStatus } from '../types';
 
 const { Title } = Typography;
+
+const COST_CATEGORY_LABELS: Record<string, string> = {
+  corpus: 'Корпус',
+  facades: 'Фасады',
+  hardware: 'Фурнитура',
+  countertop: 'Столешница',
+  extras: 'Дополнения',
+  production: 'Производство',
+  delivery: 'Доставка',
+  installation: 'Монтаж',
+  other: 'Прочее',
+};
+
+const COST_CATEGORY_OPTIONS = Object.entries(COST_CATEGORY_LABELS).map(([value, label]) => ({ value, label }));
 
 const fmtMoney = (v: string | number) =>
   new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(Number(v));
@@ -14,6 +52,11 @@ const fmtMoney = (v: string | number) =>
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const [costModalOpen, setCostModalOpen] = useState(false);
+  const [editingCost, setEditingCost] = useState<any | null>(null);
+  const [costForm] = Form.useForm();
 
   const { data: order, isLoading } = useQuery({
     queryKey: ['order', id],
@@ -87,6 +130,68 @@ export default function OrderDetail() {
     queryFn: async () => { const { data } = await api.get('/installations', { params: { orderId: id, pageSize: 10 } }); return data.data; },
     enabled: !!id,
   });
+
+  const refreshOrderFinance = () => {
+    queryClient.invalidateQueries({ queryKey: ['cost-items', id] });
+    queryClient.invalidateQueries({ queryKey: ['costs-summary', id] });
+    queryClient.invalidateQueries({ queryKey: ['order', id] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard-orders'] });
+  };
+
+  const saveCostMutation = useMutation({
+    mutationFn: ({ values, costId }: { values: any; costId?: string }) => {
+      const common = {
+        plannedCost: Number(values.plannedCost || 0),
+        actualCost: Number(values.actualCost || 0),
+        notes: values.notes?.trim() || undefined,
+      };
+      if (costId) {
+        return api.patch('/costs/' + costId, common);
+      }
+      return api.post('/costs', {
+        ...common,
+        orderId: id,
+        category: values.category,
+        name: values.name.trim(),
+      });
+    },
+    onSuccess: () => {
+      message.success(editingCost ? 'Расход обновлён' : 'Статья затрат добавлена');
+      setCostModalOpen(false);
+      setEditingCost(null);
+      costForm.resetFields();
+      refreshOrderFinance();
+    },
+    onError: (error: any) => message.error(error.response?.data?.message || 'Не удалось сохранить расход'),
+  });
+
+  const deleteCostMutation = useMutation({
+    mutationFn: (costId: string) => api.delete('/costs/' + costId),
+    onSuccess: () => {
+      message.success('Статья затрат удалена');
+      refreshOrderFinance();
+    },
+    onError: (error: any) => message.error(error.response?.data?.message || 'Не удалось удалить расход'),
+  });
+
+  const openNewCost = () => {
+    setEditingCost(null);
+    costForm.resetFields();
+    costForm.setFieldsValue({ category: 'other', plannedCost: 0, actualCost: 0 });
+    setCostModalOpen(true);
+  };
+
+  const openEditCost = (item: any) => {
+    setEditingCost(item);
+    costForm.setFieldsValue({
+      name: item.name,
+      category: item.category,
+      plannedCost: Number(item.plannedCost || 0),
+      actualCost: Number(item.actualCost || 0),
+      notes: item.notes || '',
+    });
+    setCostModalOpen(true);
+  };
 
   if (isLoading) return <div style={{ textAlign: 'center', padding: 48 }}><Spin size="large" /></div>;
   if (!order) return <div>Заказ не найден</div>;
@@ -188,30 +293,63 @@ export default function OrderDetail() {
     },
     {
       key: 'costs',
-      label: 'Смета',
+      label: 'Смета и расходы',
       children: (
-        <Card>
-          {costItems && costItems.length > 0 ? (
-            <>
-              <Table rowKey="id" dataSource={costItems} pagination={false} size="small" columns={[
-                { title: 'Статья', dataIndex: 'name', key: 'name' },
-                { title: 'Категория', dataIndex: 'category', key: 'category', render: (v: string) => <Tag>{v}</Tag> },
-                { title: 'План', dataIndex: 'plannedCost', key: 'plannedCost', align: 'right' as const, render: (v: string) => fmtMoney(v) },
-                { title: 'Факт', dataIndex: 'actualCost', key: 'actualCost', align: 'right' as const, render: (v: string) => fmtMoney(v) },
-                { title: 'Отклонение', key: 'variance', align: 'right' as const, render: (_: any, r: any) => {
-                  const v = Number(r.actualCost) - Number(r.plannedCost);
-                  return <span style={{ color: v > 0 ? '#cf1322' : '#52c41a' }}>{fmtMoney(v)}</span>;
-                }},
-              ]} />
-              <Row gutter={16} style={{ marginTop: 16 }}>
-                <Col span={6}><Statistic title="Итого план" value={fmtMoney(costs?.totalPlanned || 0)} /></Col>
-                <Col span={6}><Statistic title="Итого факт" value={fmtMoney(costs?.totalActual || 0)} valueStyle={{ color: '#fa8c16' }} /></Col>
-                <Col span={6}><Statistic title="Прибыль" value={fmtMoney(costs?.profit || 0)} valueStyle={{ color: '#52c41a' }} /></Col>
-                <Col span={6}><Statistic title="Маржа" value={`${costs?.margin || 0}%`} /></Col>
-              </Row>
-            </>
-          ) : <Empty description="Смета не сформирована" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
-        </Card>
+        <div className="order-costs-tab">
+          <Card
+            title="Себестоимость заказа"
+            extra={<Button type="primary" icon={<PlusOutlined />} onClick={openNewCost}>Добавить расход</Button>}
+          >
+            {costItems && costItems.length > 0 ? (
+              <Table
+                rowKey="id"
+                dataSource={costItems}
+                pagination={false}
+                size="small"
+                scroll={{ x: 760 }}
+                columns={[
+                  { title: 'Статья затрат', dataIndex: 'name', key: 'name', width: 180 },
+                  { title: 'Категория', dataIndex: 'category', key: 'category', width: 130, render: (v: string) => <Tag>{COST_CATEGORY_LABELS[v] || v}</Tag> },
+                  { title: 'План', dataIndex: 'plannedCost', key: 'plannedCost', align: 'right' as const, width: 120, render: (v: string) => fmtMoney(v) },
+                  { title: 'Факт', dataIndex: 'actualCost', key: 'actualCost', align: 'right' as const, width: 120, render: (v: string) => fmtMoney(v) },
+                  { title: 'Отклонение', key: 'variance', align: 'right' as const, width: 130, render: (_: any, r: any) => {
+                    const value = Number(r.actualCost) - Number(r.plannedCost);
+                    return <span style={{ color: value > 0 ? '#b45d56' : '#527b59' }}>{fmtMoney(value)}</span>;
+                  }},
+                  { title: 'Действия', key: 'actions', width: 110, render: (_: any, item: any) => (
+                    <Space size={4}>
+                      <Button type="text" size="small" icon={<EditOutlined />} aria-label="Изменить расход" onClick={() => openEditCost(item)} />
+                      <Popconfirm
+                        title="Удалить статью затрат?"
+                        description="Сумма себестоимости заказа будет пересчитана."
+                        okText="Удалить"
+                        cancelText="Отмена"
+                        okButtonProps={{ danger: true, loading: deleteCostMutation.isPending }}
+                        onConfirm={() => deleteCostMutation.mutate(item.id)}
+                      >
+                        <Button type="text" danger size="small" icon={<DeleteOutlined />} aria-label="Удалить расход" />
+                      </Popconfirm>
+                    </Space>
+                  )},
+                ]}
+              />
+            ) : (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="Расходы по заказу ещё не добавлены"
+              >
+                <Button type="primary" ghost icon={<PlusOutlined />} onClick={openNewCost}>Добавить первую статью</Button>
+              </Empty>
+            )}
+
+            <Row gutter={[12, 12]} className="order-costs-summary" style={{ marginTop: 20 }}>
+              <Col xs={24} sm={12} xl={6}><Statistic title="Плановая себестоимость" value={fmtMoney(costs?.totalPlanned || 0)} /></Col>
+              <Col xs={24} sm={12} xl={6}><Statistic title="Фактические расходы" value={fmtMoney(costs?.totalActual || 0)} valueStyle={{ color: '#ad8651' }} /></Col>
+              <Col xs={24} sm={12} xl={6}><Statistic title="Расчётная прибыль" value={fmtMoney(costs?.profit || 0)} valueStyle={{ color: Number(costs?.profit || 0) >= 0 ? '#527b59' : '#b45d56' }} /></Col>
+              <Col xs={24} sm={12} xl={6}><Statistic title="Маржинальность" value={`${costs?.margin || 0}%`} /></Col>
+            </Row>
+          </Card>
+        </div>
       ),
     },
     {
@@ -322,6 +460,58 @@ export default function OrderDetail() {
       </Space>
 
       <Tabs items={tabs} />
+
+      <Modal
+        title={editingCost ? 'Изменить расход' : 'Новая статья затрат'}
+        open={costModalOpen}
+        onCancel={() => {
+          setCostModalOpen(false);
+          setEditingCost(null);
+          costForm.resetFields();
+        }}
+        onOk={() => costForm.submit()}
+        confirmLoading={saveCostMutation.isPending}
+        okText="Сохранить"
+        cancelText="Отмена"
+        destroyOnClose
+      >
+        <Form
+          form={costForm}
+          layout="vertical"
+          onFinish={(values) => saveCostMutation.mutate({ values, costId: editingCost?.id })}
+        >
+          <Form.Item
+            name="name"
+            label="Название расхода"
+            rules={[{ required: true, whitespace: true, message: 'Укажите статью затрат' }]}
+          >
+            <Input placeholder="Например, фурнитура Blum" maxLength={160} disabled={Boolean(editingCost)} />
+          </Form.Item>
+          <Form.Item name="category" label="Категория" rules={[{ required: true }]}>
+            <Select options={COST_CATEGORY_OPTIONS} disabled={Boolean(editingCost)} />
+          </Form.Item>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item name="plannedCost" label="План, ₽" rules={[{ required: true, message: 'Укажите плановую сумму' }]}>
+                <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="actualCost" label="Факт, ₽" rules={[{ required: true, message: 'Укажите фактическую сумму' }]}>
+                <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="notes" label="Комментарий">
+            <Input.TextArea rows={3} maxLength={1000} placeholder="Поставщик, чек, детали расхода…" />
+          </Form.Item>
+          {editingCost && (
+            <Text type="secondary">
+              Название и категория не меняются после создания статьи. Для другой категории добавьте новую статью.
+            </Text>
+          )}
+        </Form>
+      </Modal>
     </div>
   );
 }
