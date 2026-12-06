@@ -29,10 +29,29 @@ textarea {
 }
 
 .app-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  max-height: 100vh;
+  overflow-y: auto;
+  flex: 0 0 252px;
   background: #fff !important;
   border-right: 1px solid #e8ece6;
   box-shadow: 4px 0 24px rgba(34, 52, 41, 0.025);
   z-index: 20;
+}
+
+.app-sidebar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.app-sidebar::-webkit-scrollbar-thumb {
+  border-radius: 5px;
+  background: #dce3dc;
+}
+
+.app-sidebar::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .app-sidebar .ant-layout-sider-children {
@@ -131,9 +150,38 @@ textarea {
 }
 
 .sidebar-tools {
-  padding: 16px 12px 10px;
+  padding: 10px 0 12px;
   margin-top: 6px;
   border-top: 1px solid #edf0ec;
+  flex: 0 0 auto;
+}
+
+.sidebar-tools-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 23px 7px;
+  color: #a0aaa2;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.9px;
+}
+
+.sidebar-tools-title .anticon {
+  color: #91a096;
+  font-size: 12px;
+}
+
+.tools-menu .ant-menu-item-group-title {
+  padding: 12px 12px 4px;
+  color: #a0aaa2;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.55px;
+}
+
+.tools-menu .ant-menu-item-group-list {
+  margin: 0;
 }
 
 .tools-button {
@@ -1633,6 +1681,19 @@ textarea {
 :root[data-theme='dark'] .sidebar-tools,
 :root[data-theme='dark'] .mobile-nav-drawer .ant-drawer-header {
   border-color: var(--app-border);
+}
+
+:root[data-theme='dark'] .sidebar-tools-title,
+:root[data-theme='dark'] .tools-menu .ant-menu-item-group-title {
+  color: var(--app-muted);
+}
+
+:root[data-theme='dark'] .sidebar-tools-title .anticon {
+  color: var(--app-muted);
+}
+
+:root[data-theme='dark'] .app-sidebar::-webkit-scrollbar-thumb {
+  background: #435248;
 }
 
 :root[data-theme='dark'] .tools-button,
