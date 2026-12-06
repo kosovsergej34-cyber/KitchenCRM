@@ -208,10 +208,60 @@ textarea {
   line-height: normal !important;
 }
 
+.header-leading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+}
+
+.mobile-menu-trigger {
+  display: none !important;
+  width: 38px;
+  height: 38px;
+  padding: 0 !important;
+  color: #536b58 !important;
+  border-radius: 10px;
+}
+
 .header-page-title {
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+
+.mobile-drawer-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.mobile-drawer-brand .app-brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  font-size: 17px;
+}
+
+.mobile-drawer-brand .app-brand-copy strong {
+  font-size: 15px;
+}
+
+.mobile-drawer-brand .app-brand-copy span {
+  font-size: 10px;
+}
+
+.mobile-nav-drawer .ant-drawer-header {
+  border-bottom-color: #edf0ec;
+}
+
+.mobile-nav-drawer .ant-drawer-body {
+  overflow-y: auto;
+}
+
+.mobile-app-menu {
+  border-inline-end: 0 !important;
 }
 
 .header-eyebrow {
@@ -860,6 +910,14 @@ textarea {
 }
 
 /* Адаптация */
+@media (max-width: 991px) {
+  .mobile-menu-trigger {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
 @media (max-width: 1200px) {
   .app-content {
     padding: 24px;
