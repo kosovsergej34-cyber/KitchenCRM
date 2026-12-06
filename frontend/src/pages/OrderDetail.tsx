@@ -422,22 +422,33 @@ export default function OrderDetail() {
       label: 'Финансы',
       children: (
         <Card>
+          <Row gutter={[12, 12]} className="order-finance-summary" style={{ marginBottom: 16 }}>
+            <Col xs={24} sm={12} xl={8}>
+              <Statistic title="Стоимость заказа" value={fmtMoney(order.totalAmount)} />
+            </Col>
+            <Col xs={24} sm={12} xl={8}>
+              <Statistic title="Получено от клиента" value={fmtMoney(order.paidAmount)} valueStyle={{ color: '#527b59' }} />
+            </Col>
+            <Col xs={24} sm={12} xl={8}>
+              <Statistic title="Остаток к оплате" value={fmtMoney(Math.max(0, Number(order.totalAmount) - Number(order.paidAmount)))} valueStyle={{ color: '#b45d56' }} />
+            </Col>
+          </Row>
           {payments && payments.length > 0 ? (
-            <>
-              <Row gutter={16} style={{ marginBottom: 16 }}>
-                <Col span={8}><Statistic title="Цена для клиента" value={fmtMoney(order.totalAmount)} /></Col>
-                <Col span={8}><Statistic title="Получено" value={fmtMoney(order.paidAmount)} valueStyle={{ color: '#52c41a' }} /></Col>
-                <Col span={8}><Statistic title="Остаток" value={fmtMoney(Number(order.totalAmount) - Number(order.paidAmount))} valueStyle={{ color: '#cf1322' }} /></Col>
-              </Row>
-              <Table rowKey="id" dataSource={payments} pagination={false} size="small" columns={[
+            <Table
+              rowKey="id"
+              dataSource={payments}
+              pagination={false}
+              size="small"
+              scroll={{ x: 620 }}
+              columns={[
                 { title: 'Сумма', dataIndex: 'amount', key: 'amount', align: 'right' as const, render: (v: string) => fmtMoney(v) },
                 { title: 'Тип', dataIndex: 'type', key: 'type', render: (v: string) => <Tag>{v}</Tag> },
                 { title: 'Способ', dataIndex: 'method', key: 'method' },
                 { title: 'Статус', dataIndex: 'status', key: 'status', render: (v: string) => <Tag color={v === 'COMPLETED' ? 'green' : 'gold'}>{v}</Tag> },
                 { title: 'Дата', dataIndex: 'paidAt', key: 'paidAt', render: (v: string) => v ? new Date(v).toLocaleDateString('ru-RU') : '—' },
-              ]} />
-            </>
-          ) : <Empty description="Платежей нет" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
+              ]}
+            />
+          ) : <Empty description="Платежей пока нет" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
         </Card>
       ),
     },
