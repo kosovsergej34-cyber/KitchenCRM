@@ -139,16 +139,17 @@ export default function OrderDetail() {
   };
 
   const saveCostMutation = useMutation({
-    mutationFn: ({ values, costId }: { values: any; costId?: string }) => {
+    mutationFn: async ({ values, costId }: { values: any; costId?: string }) => {
       const common = {
         plannedCost: Number(values.plannedCost || 0),
         actualCost: Number(values.actualCost || 0),
         notes: values.notes?.trim() || undefined,
       };
       if (costId) {
-        return api.patch('/costs/' + costId, common);
+        await api.patch('/costs/' + costId, common);
+        return;
       }
-      return api.post('/costs', {
+      await api.post('/costs', {
         ...common,
         orderId: id,
         category: values.category,
