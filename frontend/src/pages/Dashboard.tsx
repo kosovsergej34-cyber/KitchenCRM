@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
@@ -25,9 +24,10 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import 'dayjs/locale/ru';
-dayjs.locale('ru');
 import { useNavigate } from 'react-router-dom';
 import { ordersApi } from '../api';
+
+dayjs.locale('ru');
 import api from '../api/client';
 import { useAuthStore } from '../hooks/useAuth';
 import type { Order, OrderStatus } from '../types';
@@ -133,7 +133,7 @@ function StatCard({
   label: string;
   value: string;
   hint: string;
-  icon: React.ReactNode;
+  icon: import('react').ReactNode;
   tone: 'green' | 'amber' | 'blue' | 'red';
   loading?: boolean;
   onClick?: () => void;
@@ -179,30 +179,22 @@ export default function Dashboard() {
       const response = await api.get('/calendar', { params: { from, to } });
       return (response.data.data || []) as CalendarEvent[];
     },
+    refetchInterval: 60_000,
   });
 
   const orders = ordersQuery.data?.data || [];
   const events = eventsQuery.data || [];
   const now = dayjs();
 
-  const activeOrders = useMemo(
-    () => orders.filter((order) => ACTIVE_STATUSES.includes(order.status)),
-    [orders],
-  );
+  const activeOrders = orders.filter((order) => ACTIVE_STATUSES.includes(order.status));
 
-  const overdueEvents = useMemo(
-    () => events
-      .filter((event) => !event.isCompleted && dayjs(event.startAt).isBefore(now))
-      .sort((a, b) => dayjs(b.startAt).valueOf() - dayjs(a.startAt).valueOf()),
-    [events],
-  );
+  const overdueEvents = events
+    .filter((event) => !event.isCompleted && dayjs(event.startAt).isBefore(now))
+    .sort((a, b) => dayjs(b.startAt).valueOf() - dayjs(a.startAt).valueOf());
 
-  const upcomingEvents = useMemo(
-    () => events
-      .filter((event) => !event.isCompleted && !dayjs(event.startAt).isBefore(now))
-      .sort((a, b) => dayjs(a.startAt).valueOf() - dayjs(b.startAt).valueOf()),
-    [events],
-  );
+  const upcomingEvents = events
+    .filter((event) => !event.isCompleted && !dayjs(event.startAt).isBefore(now))
+    .sort((a, b) => dayjs(a.startAt).valueOf() - dayjs(b.startAt).valueOf());
 
   const attentionEvents = [...overdueEvents, ...upcomingEvents].slice(0, 6);
   const recentOrders = activeOrders.slice(0, 6);
