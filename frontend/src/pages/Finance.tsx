@@ -102,7 +102,7 @@ export default function Finance() {
     <div className="finance-page">
       <Space wrap style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }}>
         <Title level={3} style={{ margin: 0 }}>Финансы</Title>
-        <Space>
+        <Space wrap>
           <Button icon={<PlusOutlined />} onClick={() => setPayModalOpen(true)}>Платёж</Button>
           <Button icon={<PlusOutlined />} onClick={() => setInvModalOpen(true)}>Счёт</Button>
         </Space>
