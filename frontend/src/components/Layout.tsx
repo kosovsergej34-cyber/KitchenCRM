@@ -32,7 +32,6 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../hooks/useAuth';
 
 const { Header, Sider, Content } = AntLayout;
-const { Text } = Typography;
 
 const primaryItems: MenuProps['items'] = [
   { key: '/', icon: <DashboardOutlined />, label: 'Главная' },
