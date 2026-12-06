@@ -62,20 +62,20 @@ export default function Clients() {
   ];
 
   return (
-    <div>
-      <Space style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }}>
-        <Title level={3} style={{ margin: 0 }}>Клиенты</Title>
+    <div className="clients-page">
+      <Space wrap style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }}>
+        <Title level={3} style={{ margin: 0 }}>Клиентская база</Title>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setIsModalOpen(true)}>
           Новый клиент
         </Button>
       </Space>
-      <Card>
-        <Space style={{ marginBottom: 16 }}>
+      <Card className="clients-table-card">
+        <Space wrap style={{ marginBottom: 16, width: '100%' }}>
           <Input
             placeholder="Поиск по имени, телефону..."
             prefix={<SearchOutlined />}
             allowClear
-            style={{ width: 300 }}
+            style={{ width: 'min(100%, 300px)' }}
             onPressEnter={(e) => { setPage(1); setSearch((e.target as HTMLInputElement).value); }}
           />
           <Select
@@ -96,6 +96,7 @@ export default function Clients() {
           dataSource={data?.data || []}
           onRow={(r) => ({ onClick: () => navigate(`/clients/${r.id}`), style: { cursor: 'pointer' } })}
           columns={columns}
+          scroll={{ x: 760 }}
           pagination={{
             current: page,
             pageSize: 20,

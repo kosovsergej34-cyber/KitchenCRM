@@ -58,6 +58,7 @@ export default function Finance() {
       message.success('Платёж создан');
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['finance-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-finance-summary'] });
       setPayModalOpen(false);
       payForm.resetFields();
     },
@@ -70,6 +71,8 @@ export default function Finance() {
       message.success('Платёж подтверждён — оплата по заказу пересчитана');
       queryClient.invalidateQueries({ queryKey: ['payments'] });
       queryClient.invalidateQueries({ queryKey: ['finance-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-finance-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-orders'] });
     },
     onError: (err: any) => message.error(err.response?.data?.message || 'Ошибка'),
   });
@@ -99,20 +102,20 @@ export default function Finance() {
   }));
 
   return (
-    <div>
-      <Space style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }}>
+    <div className="finance-page">
+      <Space wrap style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }}>
         <Title level={3} style={{ margin: 0 }}>Финансы</Title>
-        <Space>
+        <Space wrap>
           <Button icon={<PlusOutlined />} onClick={() => setPayModalOpen(true)}>Платёж</Button>
           <Button icon={<PlusOutlined />} onClick={() => setInvModalOpen(true)}>Счёт</Button>
         </Space>
       </Space>
 
-      <Row gutter={16} style={{ marginBottom: 16 }}>
-        <Col span={6}><Card><Statistic title="Поступления" value={fmtMoney(summary?.totalReceipts || 0)} valueStyle={{ color: '#52c41a' }} /></Card></Col>
-        <Col span={6}><Card><Statistic title="Возвраты" value={fmtMoney(summary?.totalRefunds || 0)} valueStyle={{ color: '#faad14' }} /></Card></Col>
-        <Col span={6}><Card><Statistic title="Платежей" value={summary?.paymentsCount || 0} /></Card></Col>
-        <Col span={6}><Card><Statistic title="Дебиторка" value={fmtMoney(summary?.debtorsAmount || 0)} valueStyle={{ color: '#cf1322' }} /></Card></Col>
+      <Row gutter={[12, 12]} className="finance-summary-grid" style={{ marginBottom: 16 }}>
+        <Col xs={24} sm={12} xl={6}><Card className="finance-summary-card"><Statistic title="Поступления" value={fmtMoney(summary?.totalReceipts || 0)} valueStyle={{ color: '#527b59' }} /></Card></Col>
+        <Col xs={24} sm={12} xl={6}><Card className="finance-summary-card"><Statistic title="Возвраты" value={fmtMoney(summary?.totalRefunds || 0)} valueStyle={{ color: '#ad8651' }} /></Card></Col>
+        <Col xs={24} sm={12} xl={6}><Card className="finance-summary-card"><Statistic title="Платежей" value={summary?.paymentsCount || 0} /></Card></Col>
+        <Col xs={24} sm={12} xl={6}><Card className="finance-summary-card"><Statistic title="Дебиторка" value={fmtMoney(summary?.debtorsAmount || 0)} valueStyle={{ color: '#b45d56' }} /></Card></Col>
       </Row>
 
       <Tabs items={[
@@ -121,10 +124,11 @@ export default function Finance() {
           label: 'Платежи',
           children: (
             <Card>
-              <Input placeholder="Поиск по заказу..." prefix={<SearchOutlined />} allowClear style={{ width: 300, marginBottom: 16 }} onChange={(e) => setSearch(e.target.value)} />
+              <Input placeholder="Поиск по заказу..." prefix={<SearchOutlined />} allowClear style={{ width: 'min(100%, 300px)', marginBottom: 16 }} onChange={(e) => setSearch(e.target.value)} />
               <Table
                 rowKey="id"
                 loading={isLoading}
+                scroll={{ x: 920 }}
                 dataSource={filteredPayments}
                 pagination={{ pageSize: 20 }}
                 columns={[
@@ -155,6 +159,7 @@ export default function Finance() {
             <Card>
               <Table
                 rowKey="id"
+                scroll={{ x: 640 }}
                 dataSource={invoices?.data || []}
                 pagination={{ pageSize: 20 }}
                 columns={[
