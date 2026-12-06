@@ -1322,3 +1322,78 @@ textarea {
     padding: 14px;
   }
 }
+
+
+/* Карточка заказа */
+.order-detail-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+}
+
+.order-detail-header {
+  align-items: center;
+}
+
+.order-detail-header .ant-typography {
+  color: #35463a;
+}
+
+.order-detail-tabs {
+  min-width: 0;
+}
+
+.order-detail-page .ant-tabs-nav {
+  margin-bottom: 14px;
+}
+
+.order-detail-page .ant-tabs-tab {
+  padding: 10px 8px;
+  font-size: 11px;
+}
+
+.order-detail-page .ant-tabs-content-holder {
+  min-width: 0;
+}
+
+.order-finance-summary .ant-statistic {
+  min-height: 76px;
+  padding: 14px;
+  background: #f7f8f5;
+  border: 1px solid #edf0eb;
+  border-radius: 11px;
+}
+
+.order-finance-summary .ant-statistic-title {
+  color: #89968c;
+  font-size: 10px;
+}
+
+.order-finance-summary .ant-statistic-content {
+  color: #35463a;
+  font-size: clamp(17px, 2vw, 21px);
+  font-weight: 650;
+}
+
+@media (max-width: 768px) {
+  .order-detail-header {
+    align-items: flex-start;
+  }
+
+  .order-detail-header .ant-typography {
+    font-size: 18px;
+  }
+
+  .order-detail-page .ant-tabs-tab {
+    padding: 8px 6px;
+  }
+
+  .order-detail-page .ant-tabs-tab-btn {
+    font-size: 10px;
+  }
+
+  .order-detail-page .ant-card-body {
+    padding: 14px;
+  }
+}
