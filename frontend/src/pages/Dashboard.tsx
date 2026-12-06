@@ -167,6 +167,7 @@ export default function Dashboard() {
   const ordersQuery = useQuery({
     queryKey: ['dashboard-orders'],
     queryFn: () => ordersApi.list({ page: 1, pageSize: 100 }),
+    refetchInterval: 60_000,
   });
 
   const financeQuery = useQuery({
@@ -175,6 +176,7 @@ export default function Dashboard() {
       const response = await api.get('/finance/summary');
       return response.data.data;
     },
+    refetchInterval: 60_000,
   });
 
   const eventsQuery = useQuery({
@@ -196,7 +198,7 @@ export default function Dashboard() {
 
   const overdueEvents = events
     .filter((event) => !event.isCompleted && isEventOverdue(event, now))
-    .sort((a, b) => dayjs(b.startAt).valueOf() - dayjs(a.startAt).valueOf());
+    .sort((a, b) => dayjs(a.startAt).valueOf() - dayjs(b.startAt).valueOf());
 
   const upcomingEvents = events
     .filter((event) => !event.isCompleted && !isEventOverdue(event, now))
