@@ -209,21 +209,21 @@ export default function OrderDetail() {
       label: 'Обзор',
       children: (
         <div>
-          <Row gutter={16} style={{ marginBottom: 16 }}>
-            <Col span={8}>
+          <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+            <Col xs={24} sm={12} xl={8}>
               <Card>
                 <div style={{ marginBottom: 8 }}>Ход выполнения</div>
                 <Progress percent={progress?.percentage || 0} format={() => `${progress?.completed || 0} / ${progress?.total || 20}`} />
                 <div style={{ marginTop: 4, fontSize: 12, color: '#999' }}>этапов завершено</div>
               </Card>
             </Col>
-            <Col span={8}><Card><Statistic title="Стоимость заказа" value={fmtMoney(order.totalAmount)} /></Card></Col>
-            <Col span={8}><Card><Statistic title="Получено от клиента" value={fmtMoney(order.paidAmount)} valueStyle={{ color: '#52c41a' }} /></Card></Col>
+            <Col xs={24} sm={12} xl={8}><Card><Statistic title="Стоимость заказа" value={fmtMoney(order.totalAmount)} /></Card></Col>
+            <Col xs={24} sm={12} xl={8}><Card><Statistic title="Получено от клиента" value={fmtMoney(order.paidAmount)} valueStyle={{ color: '#52c41a' }} /></Card></Col>
           </Row>
-          <Row gutter={16}>
-            <Col span={8}><Card><Statistic title="Себестоимость" value={fmtMoney(costs?.totalActual || 0)} valueStyle={{ color: '#fa8c16' }} /></Card></Col>
-            <Col span={8}><Card><Statistic title="Прибыль" value={fmtMoney(costs?.profit || 0)} valueStyle={{ color: costs?.profit > 0 ? '#52c41a' : '#cf1322' }} /></Card></Col>
-            <Col span={8}><Card><Statistic title="Маржинальность" value={`${costs?.margin || 0}%`} /></Card></Col>
+          <Row gutter={[12, 12]}>
+            <Col xs={24} sm={12} xl={8}><Card><Statistic title="Себестоимость" value={fmtMoney(costs?.totalActual || 0)} valueStyle={{ color: '#fa8c16' }} /></Card></Col>
+            <Col xs={24} sm={12} xl={8}><Card><Statistic title="Прибыль" value={fmtMoney(costs?.profit || 0)} valueStyle={{ color: costs?.profit > 0 ? '#52c41a' : '#cf1322' }} /></Card></Col>
+            <Col xs={24} sm={12} xl={8}><Card><Statistic title="Маржинальность" value={`${costs?.margin || 0}%`} /></Card></Col>
           </Row>
         </div>
       ),
@@ -464,14 +464,14 @@ export default function OrderDetail() {
   ];
 
   return (
-    <div>
-      <Space style={{ marginBottom: 16 }}>
+    <div className="order-detail-page">
+      <Space wrap className="order-detail-header" style={{ marginBottom: 16 }}>
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/orders')}>К списку</Button>
         <Title level={3} style={{ margin: 0 }}>Заказ {order.number}</Title>
         <Tag color={ORDER_STATUS_COLORS[order.status]}>{ORDER_STATUS_LABELS[order.status]}</Tag>
       </Space>
 
-      <Tabs items={tabs} />
+      <Tabs className="order-detail-tabs" items={tabs} />
 
       <Modal
         title={editingCost ? 'Изменить расход' : 'Новая статья затрат'}
