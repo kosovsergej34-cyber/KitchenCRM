@@ -23,8 +23,18 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         locale={ruRU}
         theme={{
           token: {
-            colorPrimary: '#1677ff',
-            borderRadius: 8,
+            colorPrimary: '#52745A',
+            colorInfo: '#52745A',
+            colorSuccess: '#64876A',
+            colorWarning: '#B58B56',
+            colorError: '#B86F65',
+            colorText: '#2D3C32',
+            colorTextSecondary: '#829087',
+            colorBgLayout: '#F3F5F1',
+            colorBgContainer: '#FFFFFF',
+            borderRadius: 10,
+            controlHeight: 40,
+            fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif',
           },
         }}
       >
