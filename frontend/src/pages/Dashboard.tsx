@@ -121,6 +121,12 @@ function eventDateLabel(event: CalendarEvent) {
   return date.format('D MMM, HH:mm');
 }
 
+function isEventOverdue(event: CalendarEvent, now: dayjs.Dayjs) {
+  const start = dayjs(event.startAt);
+  // Событие «весь день» считается просроченным только со следующего дня.
+  return event.isAllDay ? start.isBefore(now, 'day') : start.isBefore(now);
+}
+
 function StatCard({
   label,
   value,
@@ -174,9 +180,9 @@ export default function Dashboard() {
   const eventsQuery = useQuery({
     queryKey: ['dashboard-calendar-events'],
     queryFn: async () => {
-      const from = dayjs().subtract(45, 'day').startOf('day').toISOString();
       const to = dayjs().add(14, 'day').endOf('day').toISOString();
-      const response = await api.get('/calendar', { params: { from, to } });
+      // Не ограничиваем нижнюю дату: старое незакрытое дело не должно пропасть с главной.
+      const response = await api.get('/calendar', { params: { to } });
       return (response.data.data || []) as CalendarEvent[];
     },
     refetchInterval: 60_000,
@@ -189,18 +195,18 @@ export default function Dashboard() {
   const activeOrders = orders.filter((order) => ACTIVE_STATUSES.includes(order.status));
 
   const overdueEvents = events
-    .filter((event) => !event.isCompleted && dayjs(event.startAt).isBefore(now))
+    .filter((event) => !event.isCompleted && isEventOverdue(event, now))
     .sort((a, b) => dayjs(b.startAt).valueOf() - dayjs(a.startAt).valueOf());
 
   const upcomingEvents = events
-    .filter((event) => !event.isCompleted && !dayjs(event.startAt).isBefore(now))
+    .filter((event) => !event.isCompleted && !isEventOverdue(event, now))
     .sort((a, b) => dayjs(a.startAt).valueOf() - dayjs(b.startAt).valueOf());
 
   const attentionEvents = [...overdueEvents, ...upcomingEvents].slice(0, 6);
   const recentOrders = activeOrders.slice(0, 6);
   const isBusy = ordersQuery.isLoading || eventsQuery.isLoading || financeQuery.isLoading;
 
-  const firstName = user?.firstName || 'Сергей';
+  const welcomeLine = user?.firstName ? greeting() + ', ' + user.firstName + '!' : greeting() + '!';
   const dateLabel = dayjs().format('dddd, D MMMM YYYY');
 
   const openEvent = (event: CalendarEvent) => {
@@ -213,7 +219,7 @@ export default function Dashboard() {
       <div className="dashboard-welcome">
         <div>
           <Text className="dashboard-date">{dateLabel}</Text>
-          <Title level={2}>{greeting()}, {firstName}!</Title>
+          <Title level={2}>{welcomeLine}</Title>
           <Text className="dashboard-subtitle">
             Вот что происходит в мастерской. Самое важное — на одном экране.
           </Text>
@@ -276,7 +282,7 @@ export default function Dashboard() {
           <StatCard
             label="Просроченные дела"
             value={String(overdueEvents.length)}
-            hint="Незакрытые события за последние 45 дней"
+            hint="Все незакрытые просроченные события"
             icon={<ClockCircleOutlined />}
             tone="red"
             loading={eventsQuery.isLoading}
@@ -311,7 +317,7 @@ export default function Dashboard() {
             ) : (
               <div className="attention-list">
                 {attentionEvents.map((event) => {
-                  const isOverdue = dayjs(event.startAt).isBefore(now);
+                  const isOverdue = isEventOverdue(event, now);
                   return (
                     <button
                       type="button"
