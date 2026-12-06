@@ -1,4 +1,4 @@
-import { Layout as AntLayout, Menu, Avatar, Dropdown, Space, Button } from 'antd';
+import { Layout as AntLayout, Menu, Avatar, Dropdown, Space, Button, Drawer } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   AppstoreOutlined,
@@ -27,7 +27,9 @@ import {
   SafetyOutlined,
   ShoppingCartOutlined,
   SettingOutlined,
+  MenuOutlined,
 } from '@ant-design/icons';
+import { useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../hooks/useAuth';
 
@@ -106,8 +108,18 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthStore();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const activePath = location.pathname === '/' ? '/' : '/' + location.pathname.split('/')[1];
+  const mobileMenuItems: MenuProps['items'] = [
+    ...(primaryItems || []),
+    { type: 'divider' },
+    ...(toolItems || []),
+  ];
+  const navigateTo = (path: string) => {
+    navigate(path);
+    setMobileMenuOpen(false);
+  };
   const isPrimary = ['/', '/clients', '/orders', '/calendar', '/finance'].includes(activePath);
   const title = pageTitles[activePath] || 'Инструменты';
 
@@ -132,6 +144,32 @@ export default function Layout() {
 
   return (
     <AntLayout className="app-layout">
+      <Drawer
+        className="mobile-nav-drawer"
+        placement="left"
+        width={280}
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        title={
+          <div className="mobile-drawer-brand">
+            <div className="app-brand-mark"><AppstoreOutlined /></div>
+            <div className="app-brand-copy">
+              <strong>Мастерская</strong>
+              <span>управление заказами</span>
+            </div>
+          </div>
+        }
+        styles={{ body: { padding: '8px 0' } }}
+      >
+        <Menu
+          className="app-menu mobile-app-menu"
+          mode="inline"
+          theme="light"
+          selectedKeys={[activePath]}
+          items={mobileMenuItems}
+          onClick={({ key }) => navigateTo(String(key))}
+        />
+      </Drawer>
       <Sider breakpoint="lg" collapsedWidth="0" width={252} theme="light" className="app-sidebar">
         <div className="app-brand">
           <div className="app-brand-mark"><AppstoreOutlined /></div>
@@ -148,14 +186,14 @@ export default function Layout() {
           theme="light"
           selectedKeys={isPrimary ? [activePath] : []}
           items={primaryItems}
-          onClick={({ key }) => navigate(String(key))}
+          onClick={({ key }) => navigateTo(String(key))}
         />
 
         <div className="sidebar-tools">
           <Dropdown
             trigger={['click']}
             placement="bottomLeft"
-            menu={{ items: toolItems, onClick: ({ key }) => navigate(String(key)) }}
+            menu={{ items: toolItems, onClick: ({ key }) => navigateTo(String(key)) }}
           >
             <Button className="tools-button" type="text" block>
               <Space>
@@ -178,9 +216,18 @@ export default function Layout() {
 
       <AntLayout className="app-main-layout">
         <Header className="app-header">
-          <div className="header-page-title">
-            <span className="header-eyebrow">МОЯ МАСТЕРСКАЯ</span>
-            <strong>{title}</strong>
+          <div className="header-leading">
+            <Button
+              type="text"
+              className="mobile-menu-trigger"
+              icon={<MenuOutlined />}
+              aria-label="Открыть меню"
+              onClick={() => setMobileMenuOpen(true)}
+            />
+            <div className="header-page-title">
+              <span className="header-eyebrow">МОЯ МАСТЕРСКАЯ</span>
+              <strong>{title}</strong>
+            </div>
           </div>
           <div className="header-actions">
             <Dropdown
