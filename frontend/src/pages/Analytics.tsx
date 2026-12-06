@@ -111,7 +111,7 @@ export default function Analytics() {
             <div style={{ marginTop: 16 }}>
               {data?.finance?.byType?.map((p: any) => (
                 <div key={PAYMENT_TYPE_LABELS[p.type] || p.type} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f5f5f5' }}>
-                  <Tag color="blue">{p.type}</Tag>
+                  <Tag color="blue">{PAYMENT_TYPE_LABELS[p.type] || p.type}</Tag>
                   <span>{fmtMoney(p.amount)}</span>
                 </div>
               ))}
@@ -151,7 +151,7 @@ export default function Analytics() {
             <div style={{ marginTop: 16 }}>
               {data?.clients?.bySource?.map((s: any) => (
                 <div key={CLIENT_SOURCE_LABELS[s.source] || s.source} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f5f5f5' }}>
-                  <Tag color="cyan">{s.source}</Tag>
+                  <Tag color="cyan">{CLIENT_SOURCE_LABELS[s.source] || s.source}</Tag>
                   <span>{s.count}</span>
                 </div>
               ))}
