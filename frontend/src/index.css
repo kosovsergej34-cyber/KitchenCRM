@@ -1397,3 +1397,382 @@ textarea {
     padding: 14px;
   }
 }
+
+
+/* Настройки внешнего вида: базовые переменные */
+:root {
+  color-scheme: light;
+  --app-bg: #f3f5f1;
+  --app-surface: #ffffff;
+  --app-surface-soft: #f7f8f5;
+  --app-text: #2d3c32;
+  --app-muted: #829087;
+  --app-border: #e8ece6;
+  --app-border-soft: #edf0ec;
+  --app-accent: #52745a;
+  --app-accent-hover: #42634b;
+  --app-accent-soft: #edf3eb;
+}
+
+:root[data-palette='ocean'] {
+  --app-accent: #477c96;
+  --app-accent-hover: #35647c;
+  --app-accent-soft: #eaf3f7;
+}
+
+:root[data-palette='terracotta'] {
+  --app-accent: #b76f55;
+  --app-accent-hover: #98563f;
+  --app-accent-soft: #f8eee9;
+}
+
+:root[data-palette='plum'] {
+  --app-accent: #82699a;
+  --app-accent-hover: #6b527f;
+  --app-accent-soft: #f2edf7;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --app-bg: #141a17;
+  --app-surface: #1d2520;
+  --app-surface-soft: #242e28;
+  --app-text: #e4ebe5;
+  --app-muted: #a1afa5;
+  --app-border: #344239;
+  --app-border-soft: #2c3830;
+  --app-accent-soft: color-mix(in srgb, var(--app-accent) 23%, #1d2520);
+}
+
+/* Цвет акцента */
+.app-brand-mark {
+  background: linear-gradient(145deg, var(--app-accent), var(--app-accent-hover));
+}
+
+.app-menu .ant-menu-item:hover {
+  color: var(--app-accent-hover) !important;
+  background: var(--app-accent-soft) !important;
+}
+
+.app-menu .ant-menu-item-selected {
+  color: var(--app-accent-hover) !important;
+  background: var(--app-accent-soft) !important;
+}
+
+.app-menu .ant-menu-item-selected .ant-menu-item-icon {
+  color: var(--app-accent) !important;
+}
+
+.tools-button:hover,
+.dashboard-main-actions .ant-btn-primary {
+  color: #fff !important;
+  background: var(--app-accent) !important;
+}
+
+.dashboard-main-actions .ant-btn-primary:hover {
+  background: var(--app-accent-hover) !important;
+}
+
+.account-avatar {
+  color: var(--app-accent) !important;
+  background: var(--app-accent-soft) !important;
+}
+
+.appearance-trigger {
+  width: 38px;
+  height: 38px;
+  color: var(--app-muted) !important;
+  border-radius: 10px;
+}
+
+.appearance-trigger:hover {
+  color: var(--app-accent) !important;
+  background: var(--app-accent-soft) !important;
+}
+
+.appearance-panel {
+  width: 238px;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  padding: 3px 0 2px;
+}
+
+.appearance-block {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.appearance-label {
+  color: var(--app-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.appearance-block .ant-radio-group {
+  display: flex;
+  width: 100%;
+}
+
+.appearance-block .ant-radio-button-wrapper {
+  flex: 1;
+  text-align: center;
+  font-size: 11px;
+}
+
+.appearance-palettes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.appearance-palette {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--app-border);
+  border-radius: 9px;
+  color: var(--app-text);
+  background: var(--app-surface);
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.appearance-palette > span {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.appearance-palette:hover,
+.appearance-palette.is-active {
+  border-color: var(--app-accent);
+  background: var(--app-accent-soft);
+}
+
+.appearance-palette.is-active {
+  font-weight: 650;
+}
+
+/* Тёмная тема */
+:root[data-theme='dark'] body {
+  background: var(--app-bg);
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] .app-layout,
+:root[data-theme='dark'] .app-main-layout,
+:root[data-theme='dark'] .app-content {
+  color: var(--app-text);
+  background: var(--app-bg) !important;
+}
+
+:root[data-theme='dark'] .app-sidebar {
+  background: var(--app-surface) !important;
+  border-right-color: var(--app-border);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.12);
+}
+
+:root[data-theme='dark'] .app-header {
+  background: rgba(29, 37, 32, 0.94) !important;
+  border-bottom-color: var(--app-border);
+}
+
+:root[data-theme='dark'] .app-brand-copy strong,
+:root[data-theme='dark'] .header-page-title strong,
+:root[data-theme='dark'] .app-page .ant-typography,
+:root[data-theme='dark'] .app-page h3.ant-typography,
+:root[data-theme='dark'] .dashboard-welcome h2,
+:root[data-theme='dark'] .panel-title strong,
+:root[data-theme='dark'] .calendar-day-heading strong,
+:root[data-theme='dark'] .calendar-event-content > strong,
+:root[data-theme='dark'] .order-costs-tab .ant-card-head-title,
+:root[data-theme='dark'] .order-detail-header .ant-typography {
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='dark'] .app-brand-copy span,
+:root[data-theme='dark'] .sidebar-section-label,
+:root[data-theme='dark'] .header-eyebrow,
+:root[data-theme='dark'] .app-page .ant-typography-secondary,
+:root[data-theme='dark'] .dashboard-subtitle,
+:root[data-theme='dark'] .dashboard-date,
+:root[data-theme='dark'] .overview-stat-label,
+:root[data-theme='dark'] .overview-stat-hint,
+:root[data-theme='dark'] .panel-title small,
+:root[data-theme='dark'] .attention-content small,
+:root[data-theme='dark'] .quick-actions button > span:nth-child(2) small,
+:root[data-theme='dark'] .calendar-event-content > small {
+  color: var(--app-muted) !important;
+}
+
+:root[data-theme='dark'] .app-menu .ant-menu-item {
+  color: #b3c0b7;
+}
+
+:root[data-theme='dark'] .app-menu .ant-menu-item .ant-menu-item-icon {
+  color: #91a197;
+}
+
+:root[data-theme='dark'] .app-menu .ant-menu-item:hover,
+:root[data-theme='dark'] .app-menu .ant-menu-item-selected {
+  color: var(--app-accent) !important;
+  background: var(--app-accent-soft) !important;
+}
+
+:root[data-theme='dark'] .app-menu .ant-menu-item-selected .ant-menu-item-icon {
+  color: var(--app-accent) !important;
+}
+
+:root[data-theme='dark'] .sidebar-tools,
+:root[data-theme='dark'] .mobile-nav-drawer .ant-drawer-header {
+  border-color: var(--app-border);
+}
+
+:root[data-theme='dark'] .tools-button,
+:root[data-theme='dark'] .mobile-menu-trigger {
+  color: #b3c0b7 !important;
+}
+
+:root[data-theme='dark'] .tools-button:hover,
+:root[data-theme='dark'] .mobile-menu-trigger:hover,
+:root[data-theme='dark'] .account-trigger:hover {
+  color: var(--app-accent) !important;
+  background: var(--app-accent-soft) !important;
+}
+
+:root[data-theme='dark'] .sidebar-footer,
+:root[data-theme='dark'] .order-costs-summary .ant-statistic,
+:root[data-theme='dark'] .order-finance-summary .ant-statistic {
+  background: var(--app-surface-soft);
+  border-color: var(--app-border);
+}
+
+:root[data-theme='dark'] .sidebar-footer strong,
+:root[data-theme='dark'] .account-name strong,
+:root[data-theme='dark'] .account-menu-heading strong,
+:root[data-theme='dark'] .quick-actions button > span:nth-child(2) strong,
+:root[data-theme='dark'] .attention-content strong,
+:root[data-theme='dark'] .order-number strong,
+:root[data-theme='dark'] .order-total strong,
+:root[data-theme='dark'] .order-balance strong {
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] .sidebar-footer span,
+:root[data-theme='dark'] .account-name small,
+:root[data-theme='dark'] .account-menu-heading span,
+:root[data-theme='dark'] .order-number small,
+:root[data-theme='dark'] .order-total small,
+:root[data-theme='dark'] .order-balance small {
+  color: var(--app-muted);
+}
+
+:root[data-theme='dark'] .app-page .ant-card,
+:root[data-theme='dark'] .overview-stat {
+  color: var(--app-text);
+  background: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.12);
+}
+
+:root[data-theme='dark'] .app-page .ant-card-head,
+:root[data-theme='dark'] .attention-row,
+:root[data-theme='dark'] .quick-actions button,
+:root[data-theme='dark'] .order-list-row {
+  border-bottom-color: var(--app-border) !important;
+}
+
+:root[data-theme='dark'] .attention-date {
+  background: var(--app-surface-soft);
+}
+
+:root[data-theme='dark'] .app-page .ant-table,
+:root[data-theme='dark'] .app-page .ant-table-container,
+:root[data-theme='dark'] .app-page .ant-table-content,
+:root[data-theme='dark'] .app-page .ant-table-tbody > tr > td,
+:root[data-theme='dark'] .app-page .ant-table-thead > tr > th {
+  color: var(--app-text);
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+:root[data-theme='dark'] .app-page .ant-table-thead > tr > th {
+  color: var(--app-muted);
+}
+
+:root[data-theme='dark'] .app-page .ant-table-tbody > tr:hover > td {
+  background: var(--app-surface-soft) !important;
+}
+
+:root[data-theme='dark'] .app-page .ant-input,
+:root[data-theme='dark'] .app-page .ant-input-affix-wrapper,
+:root[data-theme='dark'] .app-page .ant-input-number,
+:root[data-theme='dark'] .app-page .ant-select-selector,
+:root[data-theme='dark'] .app-page .ant-picker {
+  color: var(--app-text);
+  background: var(--app-surface-soft) !important;
+  border-color: var(--app-border) !important;
+}
+
+:root[data-theme='dark'] .app-page .ant-input::placeholder,
+:root[data-theme='dark'] .app-page .ant-picker-input > input::placeholder {
+  color: #819087;
+}
+
+:root[data-theme='dark'] .app-page .ant-tabs-tab,
+:root[data-theme='dark'] .app-page .ant-statistic-title,
+:root[data-theme='dark'] .app-page .ant-form-item-label > label {
+  color: var(--app-muted);
+}
+
+:root[data-theme='dark'] .ant-dropdown .ant-dropdown-menu,
+:root[data-theme='dark'] .ant-popover .ant-popover-inner,
+:root[data-theme='dark'] .ant-modal .ant-modal-content,
+:root[data-theme='dark'] .ant-drawer .ant-drawer-content {
+  color: var(--app-text);
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+:root[data-theme='dark'] .ant-dropdown .ant-dropdown-menu-item,
+:root[data-theme='dark'] .ant-dropdown .ant-dropdown-menu-submenu-title {
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] .ant-dropdown .ant-dropdown-menu-item:hover {
+  background: var(--app-surface-soft);
+}
+
+:root[data-theme='dark'] .ant-picker-panel,
+:root[data-theme='dark'] .ant-picker-header,
+:root[data-theme='dark'] .ant-picker-content th,
+:root[data-theme='dark'] .ant-picker-cell {
+  color: var(--app-text);
+  background: var(--app-surface);
+}
+
+:root[data-theme='dark'] .calendar-cell-event > span:last-child,
+:root[data-theme='dark'] .calendar-event-meta > span,
+:root[data-theme='dark'] .calendar-day-heading span,
+:root[data-theme='dark'] .dashboard-bottom-note {
+  color: var(--app-muted);
+}
+
+:root[data-theme='dark'] .appearance-palette {
+  color: var(--app-text);
+  background: var(--app-surface-soft);
+  border-color: var(--app-border);
+}
+
+:root[data-theme='dark'] .appearance-palette:hover,
+:root[data-theme='dark'] .appearance-palette.is-active {
+  border-color: var(--app-accent);
+  background: var(--app-accent-soft);
+}
