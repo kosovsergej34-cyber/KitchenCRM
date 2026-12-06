@@ -24,8 +24,10 @@ import {
   WarningOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import 'dayjs/locale/ru';
+dayjs.locale('ru');
 import { useNavigate } from 'react-router-dom';
-import { analyticsApi, ordersApi } from '../api';
+import { ordersApi } from '../api';
 import api from '../api/client';
 import { useAuthStore } from '../hooks/useAuth';
 import type { Order, OrderStatus } from '../types';
@@ -156,11 +158,6 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
 
-  const analyticsQuery = useQuery({
-    queryKey: ['dashboard-analytics'],
-    queryFn: () => analyticsApi.dashboard(),
-  });
-
   const ordersQuery = useQuery({
     queryKey: ['dashboard-orders'],
     queryFn: () => ordersApi.list({ page: 1, pageSize: 100 }),
@@ -196,7 +193,7 @@ export default function Dashboard() {
   const overdueEvents = useMemo(
     () => events
       .filter((event) => !event.isCompleted && dayjs(event.startAt).isBefore(now))
-      .sort((a, b) => dayjs(a.startAt).valueOf() - dayjs(b.startAt).valueOf()),
+      .sort((a, b) => dayjs(b.startAt).valueOf() - dayjs(a.startAt).valueOf()),
     [events],
   );
 
@@ -209,7 +206,7 @@ export default function Dashboard() {
 
   const attentionEvents = [...overdueEvents, ...upcomingEvents].slice(0, 6);
   const recentOrders = activeOrders.slice(0, 6);
-  const isBusy = ordersQuery.isLoading || eventsQuery.isLoading || analyticsQuery.isLoading || financeQuery.isLoading;
+  const isBusy = ordersQuery.isLoading || eventsQuery.isLoading || financeQuery.isLoading;
 
   const firstName = user?.firstName || 'Сергей';
   const dateLabel = dayjs().format('dddd, D MMMM YYYY');
@@ -239,7 +236,7 @@ export default function Dashboard() {
         </Space>
       </div>
 
-      {(analyticsQuery.isError || ordersQuery.isError || financeQuery.isError || eventsQuery.isError) && (
+      {(ordersQuery.isError || financeQuery.isError || eventsQuery.isError) && (
         <Alert
           className="dashboard-error"
           type="warning"
@@ -287,7 +284,7 @@ export default function Dashboard() {
           <StatCard
             label="Просроченные дела"
             value={String(overdueEvents.length)}
-            hint="Незакрытые события из календаря"
+            hint="Незакрытые события за последние 45 дней"
             icon={<ClockCircleOutlined />}
             tone="red"
             loading={eventsQuery.isLoading}
@@ -381,12 +378,12 @@ export default function Dashboard() {
               </button>
               <button type="button" onClick={() => navigate('/finance')}>
                 <span className="quick-action-icon quick-action-amber"><DollarOutlined /></span>
-                <span><strong>Записать оплату</strong><small>Поступление от клиента</small></span>
+                <span><strong>Открыть финансы</strong><small>Платежи и задолженности клиентов</small></span>
                 <ArrowRightOutlined />
               </button>
               <button type="button" onClick={() => navigate('/calendar')}>
                 <span className="quick-action-icon quick-action-violet"><CalendarOutlined /></span>
-                <span><strong>Добавить напоминание</strong><small>Встреча, замер или контроль срока</small></span>
+                <span><strong>Открыть календарь</strong><small>Замеры, встречи и контроль сроков</small></span>
                 <ArrowRightOutlined />
               </button>
             </div>
