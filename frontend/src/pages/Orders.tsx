@@ -74,9 +74,9 @@ export default function Orders() {
   }));
 
   return (
-    <div>
-      <Space style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }}>
-        <Title level={3} style={{ margin: 0 }}>Заказы</Title>
+    <div className="orders-page">
+      <Space wrap style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }}>
+        <Title level={3} style={{ margin: 0 }}>Все заказы</Title>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalOpen(true)}>
           Новый заказ
         </Button>
@@ -86,7 +86,7 @@ export default function Orders() {
           placeholder="Поиск по номеру, имени клиента, телефону..."
           prefix={<SearchOutlined />}
           allowClear
-          style={{ width: 400, marginBottom: 16 }}
+          style={{ width: 'min(100%, 420px)', marginBottom: 16 }}
           onPressEnter={(e) => { setPage(1); setSearch((e.target as HTMLInputElement).value); }}
         />
         <Table
@@ -95,6 +95,7 @@ export default function Orders() {
           dataSource={data?.data || []}
           onRow={(r) => ({ onClick: () => navigate(`/orders/${r.id}`), style: { cursor: 'pointer' } })}
           columns={columns}
+          scroll={{ x: 900 }}
           pagination={{
             current: page,
             pageSize: 20,
