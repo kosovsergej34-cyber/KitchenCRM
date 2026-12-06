@@ -1,4 +1,4 @@
-import { Layout as AntLayout, Menu, Avatar, Dropdown, Space, Button, Drawer, Popover, Radio } from 'antd';
+import { Layout as AntLayout, Menu, Avatar, Dropdown, Button, Drawer, Popover, Radio } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   AppstoreOutlined,
@@ -192,19 +192,18 @@ export default function Layout() {
         />
 
         <div className="sidebar-tools">
-          <Dropdown
-            trigger={['click']}
-            placement="bottomLeft"
-            menu={{ items: toolItems, onClick: ({ key }) => navigateTo(String(key)) }}
-          >
-            <Button className="tools-button" type="text" block>
-              <Space>
-                <SettingOutlined />
-                Инструменты и документы
-              </Space>
-              <MoreOutlined />
-            </Button>
-          </Dropdown>
+          <div className="sidebar-tools-title">
+            <SettingOutlined />
+            <span>ИНСТРУМЕНТЫ И ДОКУМЕНТЫ</span>
+          </div>
+          <Menu
+            className="app-menu tools-menu"
+            mode="inline"
+            theme="light"
+            selectedKeys={!isPrimary ? [activePath] : []}
+            items={toolItems}
+            onClick={({ key }) => navigateTo(String(key))}
+          />
         </div>
 
         <div className="sidebar-footer">
