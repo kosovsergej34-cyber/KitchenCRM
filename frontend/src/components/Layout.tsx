@@ -1,4 +1,4 @@
-import { Layout as AntLayout, Menu, Avatar, Dropdown, Space, Button, Drawer } from 'antd';
+import { Layout as AntLayout, Menu, Avatar, Dropdown, Space, Button, Drawer, Popover, Radio } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   AppstoreOutlined,
@@ -32,6 +32,7 @@ import {
 import { useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../hooks/useAuth';
+import { APPEARANCE_PALETTES, useAppearance } from '../hooks/useAppearance';
 
 const { Header, Sider, Content } = AntLayout;
 
@@ -108,6 +109,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthStore();
+  const { theme, setTheme, paletteId, setPalette } = useAppearance();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const activePath = location.pathname === '/' ? '/' : '/' + location.pathname.split('/')[1];
@@ -230,6 +232,55 @@ export default function Layout() {
             </div>
           </div>
           <div className="header-actions">
+            <Popover
+              trigger="click"
+              placement="bottomRight"
+              title="Оформление"
+              content={
+                <div className="appearance-panel">
+                  <div className="appearance-block">
+                    <span className="appearance-label">Тема интерфейса</span>
+                    <Radio.Group
+                      size="small"
+                      optionType="button"
+                      buttonStyle="solid"
+                      value={theme}
+                      onChange={(event) => setTheme(event.target.value)}
+                      options={[
+                        { label: 'Светлая', value: 'light' },
+                        { label: 'Тёмная', value: 'dark' },
+                      ]}
+                    />
+                  </div>
+                  <div className="appearance-block">
+                    <span className="appearance-label">Цветовая гамма</span>
+                    <div className="appearance-palettes">
+                      {APPEARANCE_PALETTES.map((palette) => (
+                        <button
+                          key={palette.id}
+                          type="button"
+                          className={`appearance-palette${paletteId === palette.id ? ' is-active' : ''}`}
+                          onClick={() => setPalette(palette.id)}
+                          aria-label={palette.label}
+                          aria-pressed={paletteId === palette.id}
+                        >
+                          <span style={{ backgroundColor: palette.color }} />
+                          {palette.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              }
+            >
+              <Button
+                type="text"
+                className="appearance-trigger"
+                icon={<BgColorsOutlined />}
+                aria-label="Настройки внешнего вида"
+                title="Настройки внешнего вида"
+              />
+            </Popover>
             <Dropdown
               trigger={['click']}
               placement="bottomRight"
