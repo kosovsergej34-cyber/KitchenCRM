@@ -1263,3 +1263,62 @@ textarea {
     width: 100%;
   }
 }
+
+
+/* Карточка заказа: смета и расходы */
+.order-costs-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.order-costs-tab > .ant-card {
+  border-radius: 15px;
+}
+
+.order-costs-tab .ant-card-head-title {
+  color: #35463a;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.order-costs-summary .ant-statistic {
+  min-height: 76px;
+  padding: 14px;
+  background: #f7f8f5;
+  border: 1px solid #edf0eb;
+  border-radius: 11px;
+}
+
+.order-costs-summary .ant-statistic-title {
+  color: #89968c;
+  font-size: 10px;
+}
+
+.order-costs-summary .ant-statistic-content {
+  color: #35463a;
+  font-size: clamp(17px, 2vw, 21px);
+  font-weight: 650;
+  letter-spacing: -0.35px;
+}
+
+@media (max-width: 768px) {
+  .order-costs-tab .ant-card-head {
+    align-items: flex-start;
+  }
+
+  .order-costs-tab .ant-card-head-wrapper {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .order-costs-tab .ant-card-extra {
+    margin-inline-start: 0;
+    padding: 0 0 12px;
+  }
+
+  .order-costs-tab .ant-card-body {
+    padding: 14px;
+  }
+}
