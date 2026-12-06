@@ -30,7 +30,7 @@ import api from '../api/client';
 import { ordersApi } from '../api';
 import { ORDER_STATUS_LABELS, ORDER_STATUS_COLORS, ORDER_STATUS_FLOW, type OrderStatus } from '../types';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 
 const COST_CATEGORY_LABELS: Record<string, string> = {
   corpus: 'Корпус',
