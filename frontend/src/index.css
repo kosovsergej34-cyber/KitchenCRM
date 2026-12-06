@@ -909,6 +909,31 @@ textarea {
   font-size: 11px;
 }
 
+/* Клиенты и заказы */
+.clients-page,
+.orders-page {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.clients-page .ant-table,
+.orders-page .ant-table {
+  font-size: 12px;
+}
+
+.clients-page .ant-table-thead > tr > th,
+.orders-page .ant-table-thead > tr > th {
+  color: #7f8d83;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.clients-table-card .ant-card-body {
+  padding-top: 18px;
+}
+
 /* Финансы */
 .finance-page {
   display: flex;
