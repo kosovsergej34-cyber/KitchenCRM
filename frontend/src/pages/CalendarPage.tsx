@@ -22,7 +22,10 @@ import {
 } from 'antd';
 import { CheckCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import 'dayjs/locale/ru';
 import type { Dayjs } from 'dayjs';
+
+dayjs.locale('ru');
 import api from '../api/client';
 import { ordersApi } from '../api';
 
@@ -50,6 +53,18 @@ const TYPE_COLORS: Record<string, string> = {
   PAYMENT_DUE: 'red',
   REMINDER: 'purple',
   OTHER: 'default',
+};
+
+const TYPE_DOT_COLORS: Record<string, string> = {
+  MEASUREMENT: '#4c86c6',
+  CLIENT_MEETING: '#55a6b0',
+  DESIGN_REVIEW: '#c69a43',
+  PRODUCTION_DEADLINE: '#cf8744',
+  DELIVERY: '#8fae53',
+  INSTALLATION: '#5e9767',
+  PAYMENT_DUE: '#c75d5d',
+  REMINDER: '#9275b5',
+  OTHER: '#9aa49c',
 };
 
 const TYPE_OPTIONS = Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }));
@@ -115,8 +130,8 @@ export default function CalendarPage() {
         title: values.title.trim(),
         description: values.description?.trim() || undefined,
         startAt: startAt.toISOString(),
-        endAt: !isAllDay && values.endAt ? values.endAt.toISOString() : undefined,
-        isAllDay: Boolean(isAllDay),
+        endAt: !values.isAllDay && values.endAt ? values.endAt.toISOString() : undefined,
+        isAllDay: Boolean(values.isAllDay),
         orderId: values.orderId || undefined,
         location: values.location?.trim() || undefined,
       });
@@ -175,7 +190,7 @@ export default function CalendarPage() {
       <div className="calendar-cell-events">
         {dayEvents.slice(0, 2).map((event) => (
           <div className="calendar-cell-event" key={event.id}>
-            <Badge color={TYPE_COLORS[event.type] === 'default' ? '#9aa49c' : undefined} status={TYPE_COLORS[event.type] === 'default' ? undefined : TYPE_COLORS[event.type] as any} />
+            <Badge color={TYPE_DOT_COLORS[event.type] || '#9aa49c'} />
             <span>{event.title}</span>
           </div>
         ))}
@@ -188,7 +203,7 @@ export default function CalendarPage() {
     <div className="calendar-page">
       <div className="calendar-page-header">
         <div>
-          <Title level={3}>Календарь</Title>
+          <Title level={3}>План работ</Title>
           <Text type="secondary">Замеры, встречи, сроки производства, доставки и напоминания</Text>
         </div>
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
