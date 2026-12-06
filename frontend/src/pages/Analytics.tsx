@@ -10,10 +10,53 @@ const { RangePicker } = DatePicker;
 const fmtMoney = (v: number | string) =>
   new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(Number(v));
 
-const STATUS_LABELS: Record<string, string> = {
-  CREATED: 'Создан', MEASURED: 'Замер', DESIGNED: 'Проект', CALCULATED: 'Расчёт',
-  CONTRACTED: 'Договор', PRODUCTION: 'Производство', DELIVERY: 'Доставка',
-  INSTALLATION: 'Монтаж', COMPLETED: 'Завершён', WARRANTY: 'Гарантия', CLOSED: 'Закрыт', CANCELLED: 'Отменён',
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  NEW_REQUEST: 'Новая заявка',
+  FIRST_CONTACT: 'Первичный контакт',
+  QUALIFICATION: 'Уточнение задачи',
+  PRELIMINARY_CALC: 'Предварительный расчёт',
+  MEASUREMENT_SCHEDULED: 'Замер запланирован',
+  MEASUREMENT_DONE: 'Замер выполнен',
+  DESIGNING: 'Разработка проекта',
+  DESIGN_REVIEW: 'Согласование проекта',
+  CALC_APPROVED: 'Расчёт согласован',
+  CONTRACT: 'Договор',
+  PREPAYMENT: 'Предоплата',
+  PRODUCTION_PREP: 'Подготовка к производству',
+  PRODUCTION_ACCEPTED: 'Передано в производство',
+  MANUFACTURING: 'Изготовление',
+  READY: 'Готов к отгрузке',
+  DELIVERY: 'Доставка',
+  INSTALLATION: 'Монтаж',
+  ACCEPTANCE: 'Приёмка',
+  CLOSING: 'Завершение заказа',
+  WARRANTY: 'Гарантия',
+  CANCELLED: 'Отменён',
+};
+
+const PRODUCTION_STATUS_LABELS: Record<string, string> = {
+  QUEUED: 'В очереди',
+  ACCEPTED: 'Принят в работу',
+  IN_PROGRESS: 'В производстве',
+  QUALITY_CHECK: 'Контроль качества',
+  READY: 'Готов',
+  SHIPPED: 'Отгружен',
+};
+
+const PAYMENT_TYPE_LABELS: Record<string, string> = {
+  PREPAYMENT: 'Предоплата',
+  MILESTONE: 'Промежуточный платёж',
+  FINAL: 'Окончательный расчёт',
+  REFUND: 'Возврат',
+};
+
+const CLIENT_SOURCE_LABELS: Record<string, string> = {
+  WEBSITE: 'Сайт',
+  ADVERTISING: 'Реклама',
+  REFERRAL: 'Рекомендация',
+  WALK_IN: 'Личное обращение',
+  CALL: 'Звонок',
+  OTHER: 'Другое',
 };
 
 export default function Analytics() {
@@ -51,7 +94,7 @@ export default function Analytics() {
             <div style={{ marginTop: 16 }}>
               {data?.sales?.byStatus?.map((s: any) => (
                 <div key={s.status} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f5f5f5' }}>
-                  <Tag>{STATUS_LABELS[s.status] || s.status}</Tag>
+                  <Tag>{ORDER_STATUS_LABELS[s.status] || s.status}</Tag>
                   <span>{s.count} шт.</span>
                 </div>
               ))}
@@ -67,7 +110,7 @@ export default function Analytics() {
             </Row>
             <div style={{ marginTop: 16 }}>
               {data?.finance?.byType?.map((p: any) => (
-                <div key={p.type} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f5f5f5' }}>
+                <div key={PAYMENT_TYPE_LABELS[p.type] || p.type} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f5f5f5' }}>
                   <Tag color="blue">{p.type}</Tag>
                   <span>{fmtMoney(p.amount)}</span>
                 </div>
@@ -82,7 +125,7 @@ export default function Analytics() {
             <div style={{ marginTop: 16 }}>
               {data?.production?.byStatus?.map((s: any) => (
                 <div key={s.status} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f5f5f5' }}>
-                  <Tag color="orange">{STATUS_LABELS[s.status] || s.status}</Tag>
+                  <Tag color="orange">{PRODUCTION_STATUS_LABELS[s.status] || s.status}</Tag>
                   <span>{s.count}</span>
                 </div>
               ))}
@@ -107,7 +150,7 @@ export default function Analytics() {
             </Row>
             <div style={{ marginTop: 16 }}>
               {data?.clients?.bySource?.map((s: any) => (
-                <div key={s.source} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f5f5f5' }}>
+                <div key={CLIENT_SOURCE_LABELS[s.source] || s.source} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f5f5f5' }}>
                   <Tag color="cyan">{s.source}</Tag>
                   <span>{s.count}</span>
                 </div>
