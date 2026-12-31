@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -24,11 +24,9 @@ import {
   Typography,
 } from 'antd';
 import {
-  ApartmentOutlined,
   FileAddOutlined,
   PlusOutlined,
   ReloadOutlined,
-  SearchOutlined,
 } from '@ant-design/icons';
 import api from '../api/client';
 import { useAuthStore } from '../hooks/useAuth';
@@ -315,7 +313,7 @@ export default function Bazis() {
     setImportOpen(true);
   };
 
-  const handleManifestSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleManifestSelect = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0] || null;
     event.currentTarget.value = '';
     if (!file) return;
@@ -337,7 +335,7 @@ export default function Bazis() {
       .catch((error: unknown) => setManifestError(getErrorMessage(error)));
   };
 
-  const handleSourceSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSourceSelect = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0] || null;
     event.currentTarget.value = '';
     if (!file) return;
@@ -563,15 +561,7 @@ export default function Bazis() {
           <Card><Statistic title="Деталей в проектах" value={statistics.parts} /></Card>
         </Col>
         <Col xs={24} sm={8}>
-          <Card
-            style={{ cursor: canManageMappings ? 'pointer' : 'default' }}
-            onClick={() => {
-              if (canManageMappings) {
-                const tab = document.querySelector<HTMLElement>('[data-bazis-tab="mappings"]');
-                tab?.click();
-              }
-            }}
-          >
+          <Card>
             <Statistic
               title="Материалов без сопоставления"
               value={statistics.unmapped}
