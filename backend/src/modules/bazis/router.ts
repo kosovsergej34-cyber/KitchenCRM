@@ -40,6 +40,12 @@ const mappingSchema = z.object({
   category: z.string().optional(),
 });
 
+const mappingUpdateSchema = z.object({
+  systemMaterialId: z.string().uuid().optional(),
+  systemName: z.string().optional(),
+  category: z.string().optional(),
+});
+
 router.use(authMiddleware);
 
 router.get('/', validateQuery(listQuery), asyncHandler(async (req, res) => {
@@ -55,6 +61,10 @@ router.get('/mappings', asyncHandler(async (_req, res) => {
 
 router.post('/mappings', requireRole('OWNER', 'MANAGER', 'DESIGNER'), validateBody(mappingSchema), asyncHandler(async (req, res) => {
   sendSuccess(res, await bazisService.createMapping(req.body), 201);
+}));
+
+router.patch('/mappings/:id', requireRole('OWNER', 'MANAGER', 'DESIGNER'), validateParams(idParam), validateBody(mappingUpdateSchema), asyncHandler(async (req, res) => {
+  sendSuccess(res, await bazisService.updateMapping(req.params.id, req.body));
 }));
 
 router.get('/:id', validateParams(idParam), asyncHandler(async (req, res) => {
